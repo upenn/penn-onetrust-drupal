@@ -1,10 +1,10 @@
 # Penn OneTrust Implementation & Remediation
 
-A Drupal module (with a WordPress companion plugin) for the University of Pennsylvania's web compliance program.
+A Drupal module (with a WordPress companion plugin) for the University of Pennsylvania.
 
 **What problem does it solve?** When OneTrust cookie auto-blocking is switched on for a Penn site, certain third-party embeds already on the page break or silently keep setting cookies: the OneTrust script can only block what loads *after* it, and some embed providers need a privacy-friendly URL to behave. This module (1) puts the OneTrust scripts where they must be — at the very top of the page head — and (2) finds and fixes the embeds that auto-blocking breaks, without touching anything a human should decide.
 
-Written for **web compliance officers and site administrators** — no coding is needed for anything described below. A short section for developers is at the end.
+Written for **site owners and site administrators** — no coding is needed for anything described below. A short section for developers is at the end.
 
 ---
 
@@ -129,4 +129,4 @@ WordPress has the same ordering caveat, with the same honesty: the plugin hooks 
 
 ---
 
-*University of Pennsylvania — Web Compliance. Questions: contact your site administrator or the web compliance program.*
+*University of Pennsylvania. Questions: contact your site administrator.*

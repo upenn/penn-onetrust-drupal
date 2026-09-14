@@ -21,9 +21,9 @@ final class Finding {
   /**
    * Owner-facing severity buckets.
    *
-   * These group manual findings by visitor impact, matching the university
-   * web compliance triage: what visibly breaks, what may break a workflow,
-   * and what needs a human to identify the provider.
+   * These group manual findings by visitor impact: what visibly breaks,
+   * what may break a workflow, and what needs a human to identify the
+   * provider.
    */
   public const SEVERITY_BREAKS_CONTENT = 'breaks_content';
 
