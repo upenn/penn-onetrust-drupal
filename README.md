@@ -1,1 +1,132 @@
-# penn_onetrust
+# Penn OneTrust Implementation & Remediation
+
+A Drupal module (with a WordPress companion plugin) for the University of Pennsylvania's web compliance program.
+
+**What problem does it solve?** When OneTrust cookie auto-blocking is switched on for a Penn site, certain third-party embeds already on the page break or silently keep setting cookies: the OneTrust script can only block what loads *after* it, and some embed providers need a privacy-friendly URL to behave. This module (1) puts the OneTrust scripts where they must be — at the very top of the page head — and (2) finds and fixes the embeds that auto-blocking breaks, without touching anything a human should decide.
+
+Written for **web compliance officers and site administrators** — no coding is needed for anything described below. A short section for developers is at the end.
+
+---
+
+## What it does
+
+1. **Injects the OneTrust cookie consent scripts** (banner + auto-blocking) as the first scripts in the page head.
+2. **Audits your content** for embeds affected by auto-blocking: Vimeo, YouTube, Google Maps, Wistia, and Box (file/PDF) embeds — including embeds created through Drupal's *Remote video* media type.
+3. **Automatically fixes the two safe cases** — nothing else is ever rewritten automatically.
+4. **Reports everything it will not fix**, with plain-language guidance for each item.
+5. **Logs every action** (what changed, where, when, and by whom) with one-click rollback.
+
+**Report-only by default.** From the moment you install it until you explicitly switch to auto-fix mode, the module changes nothing on your site. It only reads and reports.
+
+---
+
+## What is fixed automatically vs. what needs a person
+
+Every finding carries two labels: a **status** (whether the module can fix it) and a **severity** (what a visitor would lose if OneTrust blocks it before consent). The severity buckets answer the question owners actually care about: *"Will visitors lose something visible or functional?"*
+
+| Severity bucket | What lands here |
+|---|---|
+| **Breaks embedded content** | Blocked embeds leave a visible blank area or missing media: video (YouTube, Vimeo, Panopto, Brightcove, Kaltura, Mediasite, TED, IBM/Ustream, Widen), audio/podcast (SoundCloud, Spotify, Simplecast, Acast, Pippa), social (Twitter/X, Facebook, Instagram, AddToAny, Substack, Everwall), documents/data (Google Docs/Sheets/Drive, Box, Airtable, Smartsheet, Notion, Power BI, Infogram, Flipsnack, FlipHTML5, Speaker Deck), maps/tours/calendars (Google Maps, YouVisit, Google Calendar), and interactive widgets (Intercom, Padlet, Skedda, KnowledgeOwl, Wistia) |
+| **May break a form or transaction** | The embed backs a workflow: reCAPTCHA (blocked reCAPTCHA usually means forms cannot be submitted), Pardot/Salesforce forms, Gravity Forms, Google Forms, Wufoo, Qualtrics, Constant Contact, Eventbrite registration, Stripe embedded checkout |
+| **Needs review — provider unclear** | Frames the URL alone can't explain: about:blank and no-src helper frames, local/relative frames, and external embeds not yet in the catalog |
+
+**Automatic fixes remain only the two safe cases**: YouTube embeds → `youtube-nocookie.com` and Vimeo embeds → DNT parameter (including *Remote video* media at render time, with the stored URL untouched). Everything else is reported with severity-specific guidance for a human decision — gate behind consent, link out, or keep the embed unblocked.
+
+**Analytics and pure tagging are deliberately not reported** (Google Tag Manager noscript, DoubleClick/Floodlight, CrazyEgg, Snapchat pixels, SODAR, Trade Desk, and similar). Nothing visibly breaks when they're blocked, and reporting them would bury the findings owners need to act on. Two exceptions worth knowing: **UserWay** (accessibility widget) is flagged with guidance to *exempt* it from blocking rather than consent-gate it — hiding an accessibility tool behind a cookie wall is itself an accessibility barrier — and OneTrust's own scripts are never flagged.
+
+The provider catalog lives in `src/Embed/ProviderCatalog.php` as plain data; sites and modules can extend it via `hook_penn_onetrust_embed_detector_info_alter()` without touching detection logic.
+
+---
+
+## Installation (Drupal 10 or 11)
+
+1. Copy the `penn_onetrust` folder into your site's `modules/` directory (e.g. `modules/custom/penn_onetrust`), or install via Composer: `composer require penn/penn_onetrust`.
+2. Enable **Penn OneTrust Implementation & Remediation** on the Extend page (`/admin/modules`).
+3. Go to **Configuration → System → Penn OneTrust** (`/admin/config/system/penn-onetrust`).
+4. Paste your site's **OneTrust domain script ID** (the GUID from your site's OneTrust snippet — each site normally has its own) and save. Until this is set, no scripts are injected and the audit report shows a red warning.
+5. Click **Verify script order** guidance below — or simply visit a page on your site and check the audit report's "Script order" status.
+6. Place the **Manage Cookies (OneTrust)** block in your footer (Block layout → Place block). This satisfies the university requirement for a "Manage Cookies" link on every page. (WordPress users: see the WordPress section.)
+
+Permissions to assign (People → Permissions):
+- *Administer Penn OneTrust settings* — configuration (administrators).
+- *View Penn OneTrust reports* — the audit report and action log (compliance officers).
+- *Run Penn OneTrust remediation* — apply fixes and roll back changes (administrators or trusted editors).
+
+## Your first audit
+
+1. Open **Reports → OneTrust embed audit** (`/admin/reports/penn-onetrust`).
+2. Click **Run first scan**. Large sites run through Drupal's batch system with a progress bar.
+3. Read the dashboard:
+   - **Summary cards** — auto-fixable count plus the three severity buckets: *Breaks embedded content*, *May break a form or transaction*, *Needs review*, then the most common embed types.
+   - **Findings table** — every embed with its location, status and severity chips, and an *Edit* link straight to the content.
+   - **Status strip** — script ID configured? scripts first in head? mode?
+4. Use **Export CSV** to share the list with content owners.
+5. Click **Preview fixes** and expand *Planned change* on any finding to see the exact before/after URLs. Nothing is modified.
+
+## Turning on automatic fixes
+
+1. Review the preview, then switch **Mode** to *Auto-fix* on the settings page.
+2. On the audit report, click **Apply fixes**. You will be asked to confirm; the batch processes all content.
+3. Every content change creates a **new revision** (on revisionable content types) labeled "OneTrust remediation", and an entry in the **action log**.
+4. Open the **Action log** tab to see what changed, when, and who ran it. Any single change can be **rolled back** with one click. If a human edited the content after the fix, the rollback politely refuses rather than overwrite their work — you restore from the revision history instead.
+
+## Command line (optional, for large sites)
+
+```
+drush penn-onetrust:scan --format=csv > audit.csv     # full audit as CSV
+drush penn-onetrust:preview                            # dry run: exact planned changes
+drush penn-onetrust:apply --dry-run                    # same preview via apply
+drush penn-onetrust:apply                              # requires auto-fix mode
+drush penn-onetrust:apply --embeds=vimeo               # fix just one embed type
+```
+
+---
+
+## The script-ordering requirement (please read this one)
+
+OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** in the page `<head>`. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
+
+**What this module guarantees:** on a standard Drupal theme, the OneTrust tags are attached with the lowest weight the system offers, so they render before every script attached through Drupal's pipeline — core, contributed modules, Google Tag Manager, metatag, everything.
+
+**What no module can guarantee:** a theme that hard-codes `<script>` tags directly in `html.html.twig` (or prints scripts in preprocess hooks) above the placeholders. Markup baked into templates always wins over anything a module attaches.
+
+So the module ships with three safeguards:
+
+1. **Runtime verification** (on by default): it inspects the final HTML of real pages. If anything renders before `OtAutoBlock.js`, you get a warning in the site log **and a red error on the audit report** with fix instructions.
+2. **Manual injection mode** (settings page): for heavily customized themes, switch to manual mode and paste the provided snippet — with your ID already filled in — at the very top of your theme's `html.html.twig`. That gives a hard guarantee. Copy the template into your theme first; never edit a base theme directly.
+3. **Documentation** — this section, so the limitation is never a surprise.
+
+---
+
+## WordPress companion plugin
+
+The `wordpress/penn-onetrust/` folder in this repository is a companion plugin with the same embed engine (the detection/fix code is shared verbatim), the same report-only-first model, the same action log with rollback, and the same university "Manage Cookies" footer requirement (as a toggle or `[penn_onetrust_cookie_settings]` shortcode).
+
+1. Copy `penn-onetrust` to `wp-content/plugins/` and activate it.
+2. **Settings → Penn OneTrust**: paste the domain script ID, save, then click **Verify head order now**.
+3. **Tools → OneTrust audit**: run the scan, preview, and (after switching to auto-fix) apply.
+
+WordPress has the same ordering caveat, with the same honesty: the plugin hooks `wp_head` at the earliest priority, which beats every plugin-added script, but it cannot beat scripts hard-coded in `header.php` above `wp_head()`. The **Verify head order** button fetches your home page and checks the real order; manual mode + a snippet pasted at the top of `header.php` gives the hard guarantee.
+
+---
+
+## Limitations (known and deliberate)
+
+- **Only Vimeo and YouTube are ever auto-rewritten.** Google Maps, Wistia and Box embeds require human decisions (consent placement, provider settings) and are reported, never touched.
+- **Scanned content:** nodes, custom blocks, and media on Drupal; posts, pages and public custom post types on WordPress. Embeds inside custom templates, views rewritten as raw markup, or non-public REST content are not in scope — a developer can extend the detector plugins (see below).
+- **Multilingual sites** are scanned per translation; fixes and rollback work per translation.
+- **The module does not load web fonts** in its admin UI (EB Garamond / Roboto fall back to system fonts if your site doesn't already serve them). A privacy tool should not make third-party font requests.
+- **No account identifiers ship with the module.** Your OneTrust domain script ID is configuration on your site, never baked into shared code.
+- If you uninstall the Drupal module, its action-log table is removed with it — roll back or export anything you need first.
+
+## For developers
+
+- `src/Embed/` is a **pure-PHP engine** (no Drupal APIs) shared with the WordPress plugin (vendored in `wordpress/penn-onetrust/includes/embed/`; keep the copies in sync).
+- New embed types: add a handler in `src/Embed/`, a plugin in `src/Plugin/EmbedDetector/` wrapping it — the scanner, report, batch and Drush pick it up automatically. Other modules can also alter definitions via `hook_penn_onetrust_embed_detector_info_alter()`.
+- Run the unit tests (33 tests / 89 assertions, no Drupal installation needed):
+  `phpunit -c phpunit.xml.dist` from the module directory.
+- Coding standards follow the Drupal coding standards (phpcs / drupal/drupal-extension ruleset); `hook_oembed_resource_data_alter()` performs the render-time media rewrite and is gated behind auto-fix mode.
+
+---
+
+*University of Pennsylvania — Web Compliance. Questions: contact your site administrator or the web compliance program.*

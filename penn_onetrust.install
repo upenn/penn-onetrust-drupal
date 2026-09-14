@@ -1,0 +1,102 @@
+<?php
+
+/**
+ * @file
+ * Install, update and schema hooks.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_schema().
+ */
+function penn_onetrust_schema() {
+  $schema['penn_onetrust_action_log'] = [
+    'description' => 'Every action performed by the Penn OneTrust module, with rollback data.',
+    'fields' => [
+      'lid' => [
+        'description' => 'Primary key: log entry ID.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ],
+      'uid' => [
+        'description' => 'The user who triggered the action.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ],
+      'created' => [
+        'description' => 'Unix timestamp of the action.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ],
+      'action' => [
+        'description' => 'fixed, flagged, rolled_back, or scan.',
+        'type' => 'varchar_ascii',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'entity_type' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'entity_id' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'bundle' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'field_name' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'langcode' => [
+        'type' => 'varchar_ascii',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'embed_type' => [
+        'type' => 'varchar_ascii',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+      ],
+      'original_value' => [
+        'description' => 'JSON: full field value before the action.',
+        'type' => 'blob',
+        'size' => 'big',
+      ],
+      'new_value' => [
+        'description' => 'JSON: full field value after the action.',
+        'type' => 'blob',
+        'size' => 'big',
+      ],
+      'message' => [
+        'type' => 'text',
+        'size' => 'medium',
+      ],
+    ],
+    'primary key' => ['lid'],
+    'indexes' => [
+      'entity' => ['entity_type', 'entity_id'],
+      'created' => ['created'],
+      'action' => ['action'],
+    ],
+  ];
+  return $schema;
+}

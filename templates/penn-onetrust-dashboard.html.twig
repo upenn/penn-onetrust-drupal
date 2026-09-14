@@ -1,0 +1,56 @@
+{#
+/**
+ * @file
+ * Dashboard header for the OneTrust embed audit report.
+ *
+ * Available variables:
+ * - mode: report_only|auto_fix.
+ * - mode_label: translated mode label.
+ * - status_items: label/value/state (ok|warn|error) rows.
+ * - summary_cards: label/value/tone (blue|red|gray) cards.
+ * - actions: renderable action links.
+ * - notice: keyed notices with tone (info|error) and message.
+ */
+#}
+<div class="penn-onetrust">
+  <header class="penn-onetrust-hero">
+    <div class="penn-onetrust-hero__main">
+      <p class="penn-onetrust-hero__eyebrow">University of Pennsylvania &middot; Web Compliance</p>
+      <h1 class="penn-onetrust-hero__title">{{ 'OneTrust embed audit'|t }}</h1>
+      <p class="penn-onetrust-hero__sub">{{ 'Finds embeds affected by OneTrust auto-blocking. Safe fixes are applied only when you allow them, and every change is logged and reversible.'|t }}</p>
+    </div>
+    {% if mode %}
+      <div class="penn-onetrust-hero__mode">
+        <span class="penn-onetrust-modechip penn-onetrust-modechip--{{ mode }}">{{ mode_label }}</span>
+      </div>
+    {% endif %}
+  </header>
+
+  {% for item in notice %}
+    <div class="penn-onetrust-notice penn-onetrust-notice--{{ item.tone }}">{{ item.message }}</div>
+  {% endfor %}
+
+  {% if status_items %}
+    <div class="penn-onetrust-status">
+      {% for item in status_items %}
+        <div class="penn-onetrust-status__item penn-onetrust-status__item--{{ item.state }}">
+          <span class="penn-onetrust-status__label">{{ item.label }}</span>
+          <span class="penn-onetrust-status__value">{{ item.value }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if summary_cards %}
+    <div class="penn-onetrust-cards">
+      {% for card in summary_cards %}
+        <div class="penn-onetrust-card penn-onetrust-card--{{ card.tone }}">
+          <span class="penn-onetrust-card__value">{{ card.value }}</span>
+          <span class="penn-onetrust-card__label">{{ card.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="penn-onetrust-actions">{{ actions }}</div>
+</div>

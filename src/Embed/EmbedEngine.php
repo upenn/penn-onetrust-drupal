@@ -1,0 +1,94 @@
+<?php
+
+/**
+ * @file
+ * Facade that runs every handler over a body of HTML or text.
+ */
+
+namespace Drupal\penn_onetrust\Embed;
+
+/**
+ * Runs the full set of embed handlers in one pass.
+ *
+ * This class is pure PHP so it can be reused verbatim by other platforms.
+ */
+final class EmbedEngine {
+
+  /**
+   * All handlers, keyed by handler ID.
+   *
+   * @var \Drupal\penn_onetrust\Embed\EmbedHandlerInterface[]
+   */
+  private array $handlers;
+
+  /**
+   * @param \Drupal\penn_onetrust\Embed\EmbedHandlerInterface[]|null $handlers
+   *   Handlers to use; defaults to the full built-in set.
+   */
+  public function __construct(?array $handlers = NULL) {
+    $this->handlers = $handlers ?? [
+      'youtube' => new YouTubeHandler(),
+      'vimeo' => new VimeoHandler(),
+      'google_maps' => new GoogleMapsHandler(),
+      'wistia' => new WistiaHandler(),
+      'box' => new BoxHandler(),
+      'provider_catalog' => new CatalogHandler(),
+    ];
+  }
+
+  /**
+   * @return \Drupal\penn_onetrust\Embed\EmbedHandlerInterface[]
+   */
+  public function getHandlers(): array {
+    return $this->handlers;
+  }
+
+  public function getHandler(string $id): ?EmbedHandlerInterface {
+    return $this->handlers[$id] ?? NULL;
+  }
+
+  /**
+   * Detects embeds across every handler.
+   *
+   * @param string[]|null $handlerIds
+   *   Restrict to these handler IDs, or NULL for all.
+   *
+   * @return \Drupal\penn_onetrust\Embed\Finding[]
+   */
+  public function detect(string $html, ?array $handlerIds = NULL): array {
+    $findings = [];
+    foreach ($this->handlers as $id => $handler) {
+      if ($handlerIds !== NULL && !in_array($id, $handlerIds, TRUE)) {
+        continue;
+      }
+      $findings = array_merge($findings, $handler->detect($html));
+    }
+    return $findings;
+  }
+
+  /**
+   * Applies every auto-fix, in a single pass over the HTML.
+   */
+  public function remediateHtml(string $html, array $options = []): RemediationResult {
+    $result = new RemediationResult($html);
+    foreach ($this->handlers as $handler) {
+      if (!$handler->supportsAutoFix()) {
+        continue;
+      }
+      $partial = $handler->remediateHtml($result->getHtml(), $options);
+      $result->setHtml($partial->getHtml());
+      foreach ($partial->getChanges() as $change) {
+        $result->addChange($change['embed_type'], $change['from'], $change['to'], $change['description']);
+      }
+    }
+    // Residual findings: what still needs human attention after the fix pass,
+    // including embed types this engine does not auto-fix.
+    foreach ($this->detect($result->getHtml()) as $finding) {
+      if ($finding->status === Finding::STATUS_MANUAL) {
+        $result->addFinding($finding);
+      }
+    }
+    return $result;
+  }
+
+}

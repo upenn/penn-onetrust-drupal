@@ -1,6 +1,6 @@
-name: 'Penn OneTrust'
+name: 'Penn OneTrust Implementation & Remediation'
 type: module
-description: 'Adds OneTrust Cookies Consent Notice'
-core: 11.x
-core_version_requirement: ^11
-package: 'Penn'
+description: 'Injects the OneTrust cookie consent scripts with first-in-head ordering, audits content for third-party embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), and logs every action with rollback.'
+package: Penn
+core_version_requirement: ^10 || ^11
+configure: penn_onetrust.settings

@@ -1,0 +1,205 @@
+<?php
+
+/**
+ * @file
+ * Module settings form.
+ */
+
+namespace Drupal\penn_onetrust\Form;
+
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Form\ConfigFormBase;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\penn_onetrust\ScriptInserter;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Configures script injection and remediation behavior.
+ */
+class SettingsForm extends ConfigFormBase {
+
+  public function __construct(
+    protected readonly ScriptInserter $scriptInserter,
+    ConfigFactoryInterface $config_factory,
+  ) {
+    parent::__construct($config_factory);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('penn_onetrust.script_inserter'),
+      $container->get('config.factory')
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function getEditableConfigNames(): array {
+    return ['penn_onetrust.settings'];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getFormId(): string {
+    return 'penn_onetrust_settings';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function buildForm(array $form, FormStateInterface $form_state): array {
+    $config = $this->config('penn_onetrust.settings');
+    $form = parent::buildForm($form, $form_state);
+
+    $form['#attached']['library'][] = 'penn_onetrust/admin';
+    $form['#attributes']['class'][] = 'penn-onetrust-form';
+
+    if ($this->scriptInserter->getDomainScript() === '') {
+      $this->messenger()->addWarning($this->t('No OneTrust domain script ID is set yet, so the consent scripts are not being injected. Find the ID in your OneTrust portal and paste it below.'));
+    }
+
+    $form['scripts'] = [
+      '#type' => 'details',
+      '#title' => $this->t('OneTrust consent scripts'),
+      '#open' => TRUE,
+      '#attributes' => ['class' => ['penn-onetrust-form-section']],
+    ];
+    $form['scripts']['domain_script'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('OneTrust domain script ID'),
+      '#default_value' => $config->get('domain_script'),
+      '#description' => $this->t('The GUID from your site’s OneTrust script snippet, e.g. <em>019efefd-xxxx-xxxx-xxxx-xxxxxxxxxxxx</em>. Each site normally has its own ID. The module never sends it anywhere except cdn.cookielaw.org.'),
+      '#maxlength' => 128,
+    ];
+    $form['scripts']['script_injection'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('How the scripts are added to the page head'),
+      '#default_value' => $config->get('script_injection'),
+      '#options' => [
+        'module' => $this->t('Inject with this module (recommended)'),
+        'manual' => $this->t('Manual: I will paste the snippet into my theme'),
+      ],
+      '#description' => $this->t('<strong>Ordering guarantee and its limits:</strong> OneTrust requires OtAutoBlock.js to be the <em>first script</em> in the page head. In module mode, the tags are attached with the lowest weight Drupal offers, which places them before every script attached through Drupal’s pipeline on standard themes. It cannot beat scripts hard-coded in a custom html.html.twig or page template. Enable verification below (on by default) and the module will warn you in the logs and on the audit report if anything renders before OtAutoBlock. For a hard guarantee on a heavily customized theme, use manual mode and paste the snippet before all other tags in html.html.twig.'),
+    ];
+    $form['scripts']['manual_snippet'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Snippet for manual mode'),
+      '#states' => ['visible' => [':input[name="script_injection"]' => ['value' => 'manual']]],
+      'snippet' => [
+        '#markup' => '<p class="penn-onetrust-meta">' . $this->t('Paste this as the first item inside <code>&lt;head&gt;</code> in your theme’s <code>html.html.twig</code> (copy it to your theme first — never edit a base theme directly):') . '</p><pre class="penn-onetrust-snippet">' . htmlspecialchars($this->scriptInserter->getManualSnippet()) . '</pre>',
+      ],
+    ];
+    $form['scripts']['optanon_wrapper'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Include the empty OptanonWrapper callback'),
+      '#default_value' => $config->get('optanon_wrapper'),
+      '#description' => $this->t('OneTrust calls OptanonWrapper() when consent changes. Leave enabled unless your own code defines it.'),
+    ];
+    $form['scripts']['skip_admin_paths'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Skip injection on admin pages'),
+      '#default_value' => $config->get('skip_admin_paths'),
+    ];
+    $form['scripts']['verify_head_order'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Verify script order on rendered pages'),
+      '#default_value' => $config->get('verify_head_order'),
+      '#description' => $this->t('Checks the final HTML of pages and warns (site log + audit report) if any script renders before OtAutoBlock.js.'),
+    ];
+
+    $form['remediation'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Embed remediation'),
+      '#open' => TRUE,
+      '#attributes' => ['class' => ['penn-onetrust-form-section']],
+    ];
+    $form['remediation']['mode'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Mode'),
+      '#default_value' => $config->get('mode'),
+      '#options' => [
+        'report_only' => $this->t('Report only — audit content and show what would change; never modify anything'),
+        'auto_fix' => $this->t('Auto-fix — rewrite embeds in content, enable bulk fixes and render-time oEmbed rewriting'),
+      ],
+      '#description' => $this->t('Start in report-only mode, review the audit report with your content editors, then switch to auto-fix. All automatic rewrites are reversible from the action log.'),
+    ];
+    $form['remediation']['vimeo_dnt_value'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Vimeo DNT parameter value'),
+      '#default_value' => $config->get('vimeo_dnt_value'),
+      '#options' => [
+        '1' => $this->t('dnt=1 (Vimeo’s documented form)'),
+        'true' => $this->t('dnt=true'),
+      ],
+    ];
+    $form['remediation']['create_revisions'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Create a new revision for every change'),
+      '#default_value' => (bool) $config->get('create_revisions'),
+      '#description' => $this->t('Recommended. Applies to revisionable content types (nodes, media, custom blocks); provides a second safety net besides the action log.'),
+    ];
+    $form['remediation']['rewrite_oembed'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Rewrite oEmbed media at render time'),
+      '#default_value' => (bool) $config->get('rewrite_oembed'),
+      '#description' => $this->t('When auto-fix is on, remote video media (URL fields) render from youtube-nocookie.com / Vimeo with DNT without changing the stored URL. Turn off if your site renders media through a custom pipeline that handles this itself.'),
+    ];
+
+    $form['logging'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Action log and footer link'),
+      '#open' => FALSE,
+      '#attributes' => ['class' => ['penn-onetrust-form-section']],
+    ];
+    $form['logging']['log_detections'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Also write detections (not just fixes) to the action log'),
+      '#default_value' => (bool) $config->get('log_detections'),
+      '#description' => $this->t('Off by default: scans can find thousands of embeds and this keeps the log focused on actual changes.'),
+    ];
+    $form['logging']['log_retention_days'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Keep log entries for (days)'),
+      '#default_value' => $config->get('log_retention_days'),
+      '#min' => 0,
+      '#max' => 3650,
+      '#description' => $this->t('Entries older than this are removed during cron. 0 keeps them forever. Keep at least as long as your rollback window.'),
+    ];
+    $form['logging']['cookie_button_label'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('“Manage Cookies” button label'),
+      '#default_value' => $config->get('cookie_button_label'),
+      '#description' => $this->t('Used by the “Manage Cookies (OneTrust)” block that satisfies the university footer-link requirement.'),
+    ];
+
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function submitForm(array &$form, FormStateInterface $form_state): void {
+    $this->config('penn_onetrust.settings')
+      ->set('domain_script', trim($form_state->getValue('domain_script')))
+      ->set('script_injection', $form_state->getValue('script_injection'))
+      ->set('optanon_wrapper', (bool) $form_state->getValue('optanon_wrapper'))
+      ->set('skip_admin_paths', (bool) $form_state->getValue('skip_admin_paths'))
+      ->set('verify_head_order', (bool) $form_state->getValue('verify_head_order'))
+      ->set('mode', $form_state->getValue('mode'))
+      ->set('vimeo_dnt_value', (string) $form_state->getValue('vimeo_dnt_value'))
+      ->set('create_revisions', (bool) $form_state->getValue('create_revisions'))
+      ->set('rewrite_oembed', (bool) $form_state->getValue('rewrite_oembed'))
+      ->set('log_detections', (bool) $form_state->getValue('log_detections'))
+      ->set('log_retention_days', (int) $form_state->getValue('log_retention_days'))
+      ->set('cookie_button_label', (string) $form_state->getValue('cookie_button_label'))
+      ->save();
+
+    parent::submitForm($form, $form_state);
+  }
+
+}

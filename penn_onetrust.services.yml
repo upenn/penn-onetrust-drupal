@@ -1,0 +1,30 @@
+services:
+  plugin.manager.embed_detector:
+    class: Drupal\penn_onetrust\EmbedDetectorManager
+    parent: default_plugin_manager
+  Drupal\penn_onetrust\EmbedDetectorManager:
+    alias: plugin.manager.embed_detector
+
+  penn_onetrust.script_inserter:
+    class: Drupal\penn_onetrust\ScriptInserter
+    autowire: true
+
+  penn_onetrust.scanner:
+    class: Drupal\penn_onetrust\Scanner
+    autowire: true
+
+  penn_onetrust.remediator:
+    class: Drupal\penn_onetrust\Remediator
+    autowire: true
+
+  penn_onetrust.action_logger:
+    class: Drupal\penn_onetrust\ActionLogger
+    autowire: true
+  Drupal\penn_onetrust\ActionLogger:
+    alias: penn_onetrust.action_logger
+
+  penn_onetrust.head_order_verifier:
+    class: Drupal\penn_onetrust\HeadOrderVerifier
+    autowire: true
+    tags:
+      - { name: event_subscriber }

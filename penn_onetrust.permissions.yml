@@ -1,0 +1,13 @@
+administer penn onetrust:
+  title: 'Administer Penn OneTrust settings'
+  description: 'Configure script injection, mode, and all module settings.'
+  restrict access: true
+
+view penn onetrust reports:
+  title: 'View Penn OneTrust reports'
+  description: 'View the embed audit report and action log.'
+
+run penn onetrust remediation:
+  title: 'Run Penn OneTrust remediation'
+  description: 'Apply automatic fixes to content and roll back logged changes.'
+  restrict access: true

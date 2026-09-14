@@ -1,0 +1,64 @@
+penn_onetrust.settings:
+  path: '/admin/config/system/penn-onetrust'
+  defaults:
+    _form: 'Drupal\penn_onetrust\Form\SettingsForm'
+    _title: 'Penn OneTrust Implementation & Remediation'
+  requirements:
+    _permission: 'administer penn onetrust'
+
+penn_onetrust.report:
+  path: '/admin/reports/penn-onetrust'
+  defaults:
+    _controller: 'Drupal\penn_onetrust\Controller\ReportController::dashboard'
+    _title: 'OneTrust embed audit'
+  requirements:
+    _permission: 'view penn onetrust reports'
+
+penn_onetrust.report_log:
+  path: '/admin/reports/penn-onetrust/log'
+  defaults:
+    _controller: 'Drupal\penn_onetrust\Controller\ReportController::log'
+    _title: 'OneTrust action log'
+  requirements:
+    _permission: 'view penn onetrust reports'
+
+penn_onetrust.report_export:
+  path: '/admin/reports/penn-onetrust/export/csv'
+  defaults:
+    _controller: 'Drupal\penn_onetrust\Controller\ReportController::exportCsv'
+    _title: 'Export'
+  requirements:
+    _permission: 'view penn onetrust reports'
+
+penn_onetrust.report_scan:
+  path: '/admin/reports/penn-onetrust/scan'
+  defaults:
+    _controller: 'Drupal\penn_onetrust\Controller\ReportController::startScan'
+    _title: 'Run scan'
+  requirements:
+    _permission: 'view penn onetrust reports'
+
+penn_onetrust.report_preview:
+  path: '/admin/reports/penn-onetrust/preview'
+  defaults:
+    _controller: 'Drupal\penn_onetrust\Controller\ReportController::startPreview'
+    _title: 'Preview fixes'
+  requirements:
+    _permission: 'view penn onetrust reports'
+
+penn_onetrust.report_apply:
+  path: '/admin/reports/penn-onetrust/apply'
+  defaults:
+    _form: 'Drupal\penn_onetrust\Form\ApplyConfirmForm'
+    _title: 'Apply automatic fixes'
+  requirements:
+    _permission: 'run penn onetrust remediation'
+
+penn_onetrust.rollback:
+  path: '/admin/reports/penn-onetrust/rollback/{log_id}'
+  defaults:
+    _form: 'Drupal\penn_onetrust\Form\RollbackConfirmForm'
+    _title: 'Roll back change'
+  requirements:
+    _permission: 'run penn onetrust remediation'
+    log_id: ^\d+$

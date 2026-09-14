@@ -1,0 +1,40 @@
+penn_onetrust.settings:
+  type: config_object
+  label: 'Penn OneTrust settings'
+  mapping:
+    domain_script:
+      type: string
+      label: 'OneTrust domain script ID'
+    script_injection:
+      type: string
+      label: 'Script injection mode'
+    mode:
+      type: string
+      label: 'Remediation mode'
+    skip_admin_paths:
+      type: boolean
+      label: 'Skip script injection on admin paths'
+    optanon_wrapper:
+      type: boolean
+      label: 'Include empty OptanonWrapper callback'
+    create_revisions:
+      type: boolean
+      label: 'Create new revisions when remediating'
+    rewrite_oembed:
+      type: boolean
+      label: 'Rewrite oEmbed media at render time'
+    vimeo_dnt_value:
+      type: string
+      label: 'Vimeo DNT parameter value'
+    verify_head_order:
+      type: boolean
+      label: 'Verify script order on rendered pages'
+    log_detections:
+      type: boolean
+      label: 'Log every detection during scans'
+    log_retention_days:
+      type: integer
+      label: 'Action log retention in days'
+    cookie_button_label:
+      type: string
+      label: 'Manage Cookies button label'

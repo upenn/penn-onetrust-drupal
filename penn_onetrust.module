@@ -1,45 +1,109 @@
 <?php
 
 /**
- * Implements hook_page_attachments_alter().
+ * @file
+ * OneTrust consent script injection and embed remediation.
  */
-function penn_onetrust_page_attachments_alter(array &$attachments) {
-  
-  $cookie_banner_tag = [
-    '#tag' => 'script',
-    '#attributes' => [
-      'type' => 'text/javascript',
-      'src' => 'https://cdn.cookielaw.org/consent/019efefd-a67f-723b-a8f3-c265c8af6b83/OtAutoBlock.js',
-    ],
-    '#weight' => -10000, // Place before any other tags
-    '#prefix' => "\n<!-- OneTrust Cookies Consent Notice start for upenn.edu -->\n",
-  ];
-  $attachments['#attached']['html_head'][] = [$cookie_banner_tag, 'OtAutoBlock'];
 
-  $cookie_banner_tag = [
-    '#tag' => 'script',
-    '#attributes' => [
-      'type' => 'text/javascript',
-      'src' => 'https://cdn.cookielaw.org/scripttemplates/otSDKStub.js',
-      'data-domain-script' => '019efefd-a67f-723b-a8f3-c265c8af6b83',
-      'charset' => 'UTF-8'
-    ],
-    '#weight' => -9999,
-  ];
-  $attachments['#attached']['html_head'][] = [$cookie_banner_tag, 'otSDKStub'];
+declare(strict_types=1);
 
-  // 2. Your Inline Function Call Script Tag
-  $inline_function_tag = [
-    '#tag' => 'script',
-    '#attributes' => [
-      'type' => 'text/javascript',
+use Drupal\media\OEmbed\Provider;
+
+/**
+ * Implements hook_help().
+ */
+function penn_onetrust_help($route_name, \Drupal\Core\Routing\RouteMatchInterface $route_match) {
+  switch ($route_name) {
+    case 'help.page.penn_onetrust':
+      $output = '<h2>Penn OneTrust Implementation &amp; Remediation</h2>';
+      $output .= '<p>Injects the OneTrust cookie consent scripts, audits content for third-party embeds affected by OneTrust auto-blocking, and automatically rewrites the embeds that have a safe fix (Vimeo DNT, YouTube youtube-nocookie.com). Every action is logged and reversible.</p>';
+      $output .= '<p>Start on the <a href="/admin/reports/penn-onetrust">embed audit report</a>. Configuration lives under <a href="/admin/config/system/penn-onetrust">Configuration &gt; System &gt; Penn OneTrust</a>. See the module README for the full guide, including the script-ordering guarantees and their limits.</p>';
+      return $output;
+
+    default:
+      return '';
+  }
+}
+
+/**
+ * Implements hook_page_attachments().
+ *
+ * Attaches the OneTrust scripts with the lowest weight available in the
+ * html_head pipeline so they render before all other attached tags. Library
+ * JS renders later (at the js placeholder), so on standard themes our tags
+ * precede every script Drupal attaches. Themes that hard-code scripts in
+ * html.html.twig before the placeholders defeat this; enable
+ * verify_head_order to be warned, or use manual injection mode. See README.
+ */
+function penn_onetrust_page_attachments(array &$attachments) {
+  $config = \Drupal::config('penn_onetrust.settings');
+
+  if ($config->get('script_injection') !== 'module') {
+    return;
+  }
+  if ($config->get('skip_admin_paths') && \Drupal::service('router.admin_context')->isAdminRoute()) {
+    return;
+  }
+
+  $inserter = \Drupal::service('penn_onetrust.script_inserter');
+  if ($inserter->getDomainScript() === '') {
+    \Drupal::logger('penn_onetrust')->warning('OneTrust scripts were not attached because no domain script ID is configured at /admin/config/system/penn-onetrust.');
+    return;
+  }
+
+  foreach ($inserter->buildAttachments() as $item) {
+    $attachments['#attached']['html_head'][] = $item;
+  }
+}
+
+/**
+ * Implements hook_oembed_resource_data_alter().
+ *
+ * Rewrites the embed markup that core's oEmbed layer fetches (remote video
+ * media), so YouTube embeds render from youtube-nocookie.com and Vimeo
+ * players carry the DNT parameter, without changing stored media sources.
+ */
+function penn_onetrust_oembed_resource_data_alter(array &$data, $url, array $options, Provider $provider) {
+  if (!is_string($data['html'] ?? NULL) || $data['html'] === '') {
+    return;
+  }
+  $config = \Drupal::config('penn_onetrust.settings');
+  // Render-time rewriting is a form of remediation: keep it inactive until
+  // the site owner has switched out of report-only mode.
+  if ($config->get('mode') !== 'auto_fix' || !$config->get('rewrite_oembed')) {
+    return;
+  }
+
+  $result = \Drupal::service('penn_onetrust.remediator')->remediateHtml($data['html']);
+  if ($result->hasChanges()) {
+    $data['html'] = $result->getHtml();
+  }
+}
+
+/**
+ * Implements hook_cron().
+ */
+function penn_onetrust_cron() {
+  $days = (int) \Drupal::config('penn_onetrust.settings')->get('log_retention_days');
+  if ($days > 0) {
+    \Drupal::service('penn_onetrust.action_logger')->purge($days);
+  }
+}
+
+/**
+ * Implements hook_theme().
+ */
+function penn_onetrust_theme($existing, $type, $theme, $path) {
+  return [
+    'penn_onetrust_dashboard' => [
+      'variables' => [
+        'mode' => '',
+        'mode_label' => '',
+        'status_items' => [],
+        'summary_cards' => [],
+        'actions' => [],
+        'notice' => NULL,
+      ],
     ],
-    // #value inserts raw text content directly inside the <script></script> tags
-    '#value' => '
-      function OptanonWrapper() { }
-    ',
-    '#weight' => -9998,
-    '#suffix' => "\n<!-- OneTrust Cookies Consent Notice end for upenn.edu -->\n"
   ];
-  $attachments['#attached']['html_head'][] = [$inline_function_tag, 'OptanonWrapper'];
 }

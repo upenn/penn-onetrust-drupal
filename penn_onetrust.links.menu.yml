@@ -1,0 +1,13 @@
+penn_onetrust.settings:
+  title: 'Penn OneTrust'
+  description: 'OneTrust script injection and embed remediation settings.'
+  parent: system.admin_config_system
+  route_name: penn_onetrust.settings
+  weight: 10
+
+penn_onetrust.report:
+  title: 'OneTrust embed audit'
+  description: 'Scan content for embeds affected by OneTrust auto-blocking.'
+  parent: system.admin_reports
+  route_name: penn_onetrust.report
+  weight: 10

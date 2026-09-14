@@ -1,0 +1,13 @@
+{
+    "name": "penn/penn_onetrust",
+    "description": "OneTrust consent script injection with first-in-head ordering, embed auditing and safe auto-remediation (Vimeo DNT, YouTube nocookie) with full action logging and rollback.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://www.upenn.edu",
+    "support": {
+        "docs": "https://branding.web-resources.upenn.edu"
+    },
+    "require": {
+        "drupal/core": "^10 || ^11"
+    }
+}

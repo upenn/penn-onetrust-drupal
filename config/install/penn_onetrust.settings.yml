@@ -1,0 +1,12 @@
+domain_script: ''
+script_injection: module
+mode: report_only
+skip_admin_paths: true
+optanon_wrapper: true
+create_revisions: true
+rewrite_oembed: true
+vimeo_dnt_value: '1'
+verify_head_order: true
+log_detections: false
+log_retention_days: 365
+cookie_button_label: 'Manage Cookies'

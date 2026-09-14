@@ -1,0 +1,10 @@
+penn_onetrust.report_tabs:
+  route_name: penn_onetrust.report
+  base_route: penn_onetrust.report
+  title: 'Scan report'
+
+penn_onetrust.report_log_tab:
+  route_name: penn_onetrust.report_log
+  base_route: penn_onetrust.report
+  title: 'Action log'
+  weight: 10
