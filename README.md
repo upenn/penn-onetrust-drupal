@@ -1,6 +1,6 @@
 # Penn OneTrust Implementation & Remediation
 
-A Drupal module (with a WordPress companion plugin) for the University of Pennsylvania.
+A Drupal module for the University of Pennsylvania. Its [companion WordPress plugin of the same name](https://github.com/upenn/penn-onetrust-wordpress) is a separate repository — both share the same embed engine, so a site behaves identically on either platform.
 
 **What problem does it solve?** When OneTrust cookie auto-blocking is switched on for a Penn site, certain third-party embeds already on the page break or silently keep setting cookies: the OneTrust script can only block what loads *after* it, and some embed providers need a privacy-friendly URL to behave. This module (1) puts the OneTrust scripts where they must be — at the very top of the page head — and (2) finds and fixes the embeds that auto-blocking breaks, without touching anything a human should decide.
 
@@ -102,9 +102,9 @@ So the module ships with three safeguards:
 
 ## WordPress companion plugin
 
-The `wordpress/penn-onetrust/` folder in this repository is a companion plugin with the same embed engine (the detection/fix code is shared verbatim), the same report-only-first model, the same action log with rollback, and the same university "Manage Cookies" footer requirement (as a toggle or `[penn_onetrust_cookie_settings]` shortcode).
+The companion plugin lives in its own repository, [upenn/penn-onetrust-wordpress](https://github.com/upenn/penn-onetrust-wordpress), with the same embed engine (the detection/fix code is shared verbatim), the same report-only-first model, the same action log with rollback, and the same university "Manage Cookies" footer requirement (as a toggle or `[penn_onetrust_cookie_settings]` shortcode).
 
-1. Copy `penn-onetrust` to `wp-content/plugins/` and activate it.
+1. Copy that repository's contents into `wp-content/plugins/penn-onetrust/` and activate it.
 2. **Settings → Penn OneTrust**: paste the domain script ID, save, then click **Verify head order now**.
 3. **Tools → OneTrust audit**: run the scan, preview, and (after switching to auto-fix) apply.
 
@@ -123,7 +123,7 @@ WordPress has the same ordering caveat, with the same honesty: the plugin hooks 
 
 ## For developers
 
-- `src/Embed/` is a **pure-PHP engine** (no Drupal APIs) shared with the WordPress plugin (vendored in `wordpress/penn-onetrust/includes/embed/`; keep the copies in sync).
+- `src/Embed/` is a **pure-PHP engine** (no Drupal APIs) shared with the WordPress plugin (vendored at `includes/embed/` in [upenn/penn-onetrust-wordpress](https://github.com/upenn/penn-onetrust-wordpress), as `js/` and `css/` are into its `assets/`; keep the copies in sync).
 - New embed types: add a handler in `src/Embed/`, a plugin in `src/Plugin/EmbedDetector/` wrapping it — the scanner, report, batch and Drush pick it up automatically. Other modules can also alter definitions via `hook_penn_onetrust_embed_detector_info_alter()`.
 - Run the unit tests (33 tests / 89 assertions, no Drupal installation needed):
   `phpunit -c phpunit.xml.dist` from the module directory.
