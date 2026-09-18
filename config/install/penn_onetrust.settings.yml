@@ -6,6 +6,11 @@ optanon_wrapper: true
 create_revisions: true
 rewrite_oembed: true
 vimeo_dnt_value: '1'
+add_consent_placeholders: false
+consent_placeholder_category: C0004
+consent_placeholder_heading: 'Content blocked by cookie preferences'
+consent_placeholder_message: 'Update your cookie preferences to view this embedded content.'
+consent_placeholder_button_label: 'Manage cookie preferences'
 verify_head_order: true
 log_detections: false
 log_retention_days: 365

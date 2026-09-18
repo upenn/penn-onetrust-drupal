@@ -12,7 +12,7 @@ Written for **site owners and site administrators** — no coding is needed for 
 
 1. **Injects the OneTrust cookie consent scripts** (banner + auto-blocking) as the first scripts in the page head.
 2. **Audits your content** for embeds affected by auto-blocking: Vimeo, YouTube, Google Maps, Wistia, and Box (file/PDF) embeds — including embeds created through Drupal's *Remote video* media type.
-3. **Automatically fixes the two safe cases** — nothing else is ever rewritten automatically.
+3. **Automatically fixes the two safe cases** — and, if you enable it, adds visitor-facing placeholders around blocked iframe embeds.
 4. **Reports everything it will not fix**, with plain-language guidance for each item.
 5. **Logs every action** (what changed, where, when, and by whom) with one-click rollback.
 
@@ -30,7 +30,9 @@ Every finding carries two labels: a **status** (whether the module can fix it) a
 | **May break a form or transaction** | The embed backs a workflow: reCAPTCHA (blocked reCAPTCHA usually means forms cannot be submitted), Pardot/Salesforce forms, Gravity Forms, Google Forms, Wufoo, Qualtrics, Constant Contact, Eventbrite registration, Stripe embedded checkout |
 | **Needs review — provider unclear** | Frames the URL alone can't explain: about:blank and no-src helper frames, local/relative frames, and external embeds not yet in the catalog |
 
-**Automatic fixes remain only the two safe cases**: YouTube embeds → `youtube-nocookie.com` and Vimeo embeds → DNT parameter (including *Remote video* media at render time, with the stored URL untouched). Everything else is reported with severity-specific guidance for a human decision — gate behind consent, link out, or keep the embed unblocked.
+**Automatic fixes remain only the two safe URL rewrites**: YouTube embeds → `youtube-nocookie.com` and Vimeo embeds → DNT parameter (including *Remote video* media at render time, with the stored URL untouched). Everything else is reported with severity-specific guidance for a human decision — gate behind consent, link out, or keep the embed unblocked.
+
+Optionally, the settings page can also enable **blocked-content placeholders**. When enabled and auto-fix mode is active, applying fixes wraps manual iframe findings from the *Breaks embedded content* and *May break a form or transaction* buckets in a OneTrust-gated placeholder block. The original iframe `src` is moved to `data-src`, the iframe receives the configured `optanon-category-C0004`-style class, and visitors see a local message with a button that opens the OneTrust preference center. This follows OneTrust's custom common HTML pattern while keeping the markup generated, logged, and reversible by the module. UserWay accessibility widgets are deliberately skipped; they should be exempt from blocking instead of gated behind consent.
 
 **Analytics and pure tagging are deliberately not reported** (Google Tag Manager noscript, DoubleClick/Floodlight, CrazyEgg, Snapchat pixels, SODAR, Trade Desk, and similar). Nothing visibly breaks when they're blocked, and reporting them would bury the findings owners need to act on. Two exceptions worth knowing: **UserWay** (accessibility widget) is flagged with guidance to *exempt* it from blocking rather than consent-gate it — hiding an accessibility tool behind a cookie wall is itself an accessibility barrier — and OneTrust's own scripts are never flagged.
 
@@ -65,7 +67,7 @@ Permissions to assign (People → Permissions):
 
 ## Turning on automatic fixes
 
-1. Review the preview, then switch **Mode** to *Auto-fix* on the settings page.
+1. Review the preview, then switch **Mode** to *Auto-fix* on the settings page. If you want visitor-facing placeholders for blocked iframe embeds, enable **Blocked-content placeholders** and confirm the OneTrust category ID, usually `C0004`.
 2. On the audit report, click **Apply fixes**. You will be asked to confirm; the batch processes all content.
 3. Every content change creates a **new revision** (on revisionable content types) labeled "OneTrust remediation", and an entry in the **action log**.
 4. Open the **Action log** tab to see what changed, when, and who ran it. Any single change can be **rolled back** with one click. If a human edited the content after the fix, the rollback politely refuses rather than overwrite their work — you restore from the revision history instead.

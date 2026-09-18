@@ -64,6 +64,31 @@ final class EmbedEngineTest extends TestCase {
 
   /**
    * @test
+   * Optional placeholders wrap residual blocked iframe embeds.
+   */
+  public function remediationCanAddConsentPlaceholders(): void {
+    $html = '<iframe src="https://www.youtube.com/embed/a"></iframe>'
+      . '<iframe src="https://www.google.com/maps/embed?pb=x"></iframe>'
+      . '<iframe src="https://cdn.userway.org/widget"></iframe>';
+    $result = $this->engine->remediateHtml($html, [
+      'add_consent_placeholders' => TRUE,
+      'consent_placeholder_category' => 'C0004',
+    ]);
+
+    self::assertCount(2, $result->getChanges());
+    self::assertStringContainsString('youtube-nocookie.com/embed/a', $result->getHtml());
+    self::assertStringContainsString('data-penn-onetrust-placeholder="true"', $result->getHtml());
+    self::assertStringContainsString('data-src="https://www.google.com/maps/embed?pb=x"', $result->getHtml());
+    self::assertStringContainsString('optanon-category-C0004', $result->getHtml());
+    self::assertStringContainsString('src="https://cdn.userway.org/widget"', $result->getHtml());
+    self::assertFalse($this->engine->remediateHtml($result->getHtml(), [
+      'add_consent_placeholders' => TRUE,
+      'consent_placeholder_category' => 'C0004',
+    ])->hasChanges());
+  }
+
+  /**
+   * @test
    * Embeds nested in wrappers and alongside other iframes are handled.
    */
   public function handlesNestedEmbedsAndUnrelatedIframes(): void {

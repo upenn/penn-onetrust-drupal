@@ -44,8 +44,9 @@ class Remediator {
    */
   public function getEngine(): EmbedEngine {
     $handlers = [];
+    $includePlaceholders = (bool) $this->configFactory->get('penn_onetrust.settings')->get('add_consent_placeholders');
     foreach ($this->detectorManager->getDetectors() as $detector) {
-      if ($detector->supportsAutoFix()) {
+      if ($detector->supportsAutoFix() || $includePlaceholders) {
         $handlers[$detector->getPluginId()] = $detector->getHandler();
       }
     }
@@ -218,8 +219,14 @@ class Remediator {
    * Handler options from configuration.
    */
   protected function handlerOptions(): array {
+    $config = $this->configFactory->get('penn_onetrust.settings');
     return [
-      'vimeo_dnt_value' => (string) $this->configFactory->get('penn_onetrust.settings')->get('vimeo_dnt_value'),
+      'vimeo_dnt_value' => (string) $config->get('vimeo_dnt_value'),
+      'add_consent_placeholders' => (bool) $config->get('add_consent_placeholders'),
+      'consent_placeholder_category' => (string) $config->get('consent_placeholder_category'),
+      'consent_placeholder_heading' => (string) $config->get('consent_placeholder_heading'),
+      'consent_placeholder_message' => (string) $config->get('consent_placeholder_message'),
+      'consent_placeholder_button_label' => (string) $config->get('consent_placeholder_button_label'),
     ];
   }
 

@@ -40,8 +40,9 @@ class HeadOrderVerifier implements EventSubscriberInterface {
    * {@inheritdoc}
    */
   public static function getSubscribedEvents(): array {
-    // Run late, so we see the final HTML including other subscribers' output.
-    return [KernelEvents::RESPONSE => ['onResponse', -512]];
+    // Run after BigPipe's final response transform (-10000), so we see the
+    // final page HTML rather than an intermediate HtmlResponse shell.
+    return [KernelEvents::RESPONSE => ['onResponse', -11000]];
   }
 
   /**
@@ -67,7 +68,14 @@ class HeadOrderVerifier implements EventSubscriberInterface {
 
     $html = (string) $response->getContent();
     $status = $this->inspectHtml($html);
-    $this->state->set('penn_onetrust.head_check', $status + ['time' => \time()]);
+    if (!empty($status['skipped'])) {
+      return;
+    }
+    $this->state->set('penn_onetrust.head_check', $status + [
+      'time' => \time(),
+      'uri' => $event->getRequest()->getRequestUri(),
+      'content_type' => $contentType,
+    ]);
 
     if (!$status['ok']) {
       $this->maybeWarn($status);
@@ -80,6 +88,9 @@ class HeadOrderVerifier implements EventSubscriberInterface {
   protected function shouldCheckCurrentRequest(): bool {
     $config = $this->configFactory->get('penn_onetrust.settings');
     if ($config->get('script_injection') !== 'module') {
+      return FALSE;
+    }
+    if (trim((string) $config->get('domain_script')) === '') {
       return FALSE;
     }
     if ($config->get('skip_admin_paths') && $this->adminContext->isAdminRoute()) {
@@ -98,13 +109,21 @@ class HeadOrderVerifier implements EventSubscriberInterface {
   public function inspectHtml(string $html): array {
     $headStart = stripos($html, '<head');
     $headEnd = stripos($html, '</head>');
-    $status = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => FALSE, 'problem' => ''];
+    $status = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => FALSE, 'problem' => '', 'skipped' => FALSE];
 
     if ($headStart === FALSE || $headEnd === FALSE) {
+      $status['skipped'] = TRUE;
       $status['problem'] = 'No <head> element found in the response.';
       return $status;
     }
     $head = substr($html, $headStart, $headEnd - $headStart);
+
+    if ($this->hasUnresolvedAttachmentPlaceholders($head)) {
+      $status['skipped'] = TRUE;
+      $status['problem'] = 'Drupal asset placeholders have not been rendered yet.';
+      return $status;
+    }
+
     $status['autoblock_present'] = str_contains($head, 'OtAutoBlock.js');
 
     if (!preg_match('/<script\b[^>]*>/i', $head, $m, PREG_OFFSET_CAPTURE)) {
@@ -137,12 +156,20 @@ class HeadOrderVerifier implements EventSubscriberInterface {
     }
     $this->state->set('penn_onetrust.head_check_warned', \time());
     $this->loggerFactory->get('penn_onetrust')->warning(
-      'OneTrust script order problem: @problem First script in <head>: @first. Fix: move the snippet before all scripts in html.html.twig (manual injection mode), or remove hard-coded scripts from the theme templates.',
+      'OneTrust script order problem on @uri: @problem First script in <head>: @first. Fix: move the snippet before all scripts in html.html.twig (manual injection mode), or remove hard-coded scripts from the theme templates.',
       [
+        '@uri' => $status['uri'] ?? '(unknown URI)',
         '@problem' => $status['problem'],
         '@first' => is_string($status['first_script']) ? $status['first_script'] : '(none)',
       ]
     );
+  }
+
+  /**
+   * Whether Drupal has not rendered the head/script placeholders yet.
+   */
+  protected function hasUnresolvedAttachmentPlaceholders(string $head): bool {
+    return preg_match('/<(head|css|js|js-bottom)-placeholder\b/i', $head) === 1;
   }
 
 }

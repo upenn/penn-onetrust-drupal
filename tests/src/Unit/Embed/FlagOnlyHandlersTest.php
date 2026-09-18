@@ -89,4 +89,16 @@ final class FlagOnlyHandlersTest extends TestCase {
     self::assertCount(1, $result->getFindings());
   }
 
+  /**
+   * @test
+   * Already gated iframes are compliant.
+   */
+  public function consentGatedIframeIsCompliant(): void {
+    $handler = new GoogleMapsHandler();
+    $findings = $handler->detect('<iframe class="optanon-category-C0004" data-src="https://www.google.com/maps/embed?pb=x"></iframe>');
+    self::assertCount(1, $findings);
+    self::assertSame(Finding::STATUS_COMPLIANT, $findings[0]->status);
+    self::assertSame('', $findings[0]->severity);
+  }
+
 }

@@ -38,10 +38,20 @@ function penn_onetrust_help($route_name, \Drupal\Core\Routing\RouteMatchInterfac
 function penn_onetrust_page_attachments(array &$attachments) {
   $config = \Drupal::config('penn_onetrust.settings');
 
-  if ($config->get('script_injection') !== 'module') {
+  if ($config->get('skip_admin_paths') && \Drupal::service('router.admin_context')->isAdminRoute()) {
     return;
   }
-  if ($config->get('skip_admin_paths') && \Drupal::service('router.admin_context')->isAdminRoute()) {
+
+  $attachments['#attached']['library'][] = 'penn_onetrust/placeholders';
+  $attachments['#attached']['drupalSettings']['pennOnetrust']['placeholders'] = [
+    'enabled' => (bool) $config->get('add_consent_placeholders'),
+    'category' => (string) ($config->get('consent_placeholder_category') ?: 'C0004'),
+    'heading' => (string) ($config->get('consent_placeholder_heading') ?: 'Content blocked by cookie preferences'),
+    'message' => (string) ($config->get('consent_placeholder_message') ?: 'Update your cookie preferences to view this embedded content.'),
+    'buttonLabel' => (string) ($config->get('consent_placeholder_button_label') ?: 'Manage cookie preferences'),
+  ];
+
+  if ($config->get('script_injection') !== 'module') {
     return;
   }
 

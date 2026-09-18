@@ -141,6 +141,18 @@ final class CatalogHandlerTest extends TestCase {
 
   /**
    * @test
+   * Already gated catalog embeds are compliant.
+   */
+  public function consentGatedCatalogEmbedIsCompliant(): void {
+    $findings = $this->handler->detect('<iframe class="optanon-category-C0004" data-src="https://docs.google.com/document/d/xyz/preview"></iframe>');
+    self::assertCount(1, $findings);
+    self::assertSame('google_docs', $findings[0]->embedType);
+    self::assertSame(Finding::STATUS_COMPLIANT, $findings[0]->status);
+    self::assertSame('', $findings[0]->severity);
+  }
+
+  /**
+   * @test
    * Catalog matching prefers path-aware entries and ignores analytics hosts.
    */
   public function catalogMatching(): void {

@@ -100,3 +100,24 @@ function penn_onetrust_schema() {
   ];
   return $schema;
 }
+
+/**
+ * Adds consent placeholder defaults for existing installs.
+ */
+function penn_onetrust_update_10001(): void {
+  \Drupal::configFactory()->getEditable('penn_onetrust.settings')
+    ->set('add_consent_placeholders', FALSE)
+    ->set('consent_placeholder_category', 'C0004')
+    ->set('consent_placeholder_heading', 'Content blocked by cookie preferences')
+    ->set('consent_placeholder_message', 'Update your cookie preferences to view this embedded content.')
+    ->set('consent_placeholder_button_label', 'Manage cookie preferences')
+    ->save();
+}
+
+/**
+ * Clears stale head-order verifier state after verifier hardening.
+ */
+function penn_onetrust_update_10002(): void {
+  \Drupal::state()->delete('penn_onetrust.head_check');
+  \Drupal::state()->delete('penn_onetrust.head_check_warned');
+}

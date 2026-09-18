@@ -149,6 +149,44 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => (bool) $config->get('rewrite_oembed'),
       '#description' => $this->t('When auto-fix is on, remote video media (URL fields) render from youtube-nocookie.com / Vimeo with DNT without changing the stored URL. Turn off if your site renders media through a custom pipeline that handles this itself.'),
     ];
+    $form['remediation']['placeholders'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Blocked-content placeholders'),
+      '#open' => (bool) $config->get('add_consent_placeholders'),
+    ];
+    $form['remediation']['placeholders']['add_consent_placeholders'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Add placeholders for iframe embeds that OneTrust will block'),
+      '#default_value' => (bool) $config->get('add_consent_placeholders'),
+      '#description' => $this->t('When auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. UserWay accessibility widgets are skipped and should be exempt from blocking instead.'),
+    ];
+    $form['remediation']['placeholders']['consent_placeholder_category'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('OneTrust category ID'),
+      '#default_value' => $config->get('consent_placeholder_category') ?: 'C0004',
+      '#description' => $this->t('Usually C0004 for targeting/marketing cookies. Use the category ID configured in your OneTrust template.'),
+      '#maxlength' => 5,
+      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+    ];
+    $form['remediation']['placeholders']['consent_placeholder_heading'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Placeholder heading'),
+      '#default_value' => $config->get('consent_placeholder_heading'),
+      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+    ];
+    $form['remediation']['placeholders']['consent_placeholder_message'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('Placeholder message'),
+      '#default_value' => $config->get('consent_placeholder_message'),
+      '#rows' => 2,
+      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+    ];
+    $form['remediation']['placeholders']['consent_placeholder_button_label'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Preference button label'),
+      '#default_value' => $config->get('consent_placeholder_button_label'),
+      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+    ];
 
     $form['logging'] = [
       '#type' => 'details',
@@ -183,6 +221,19 @@ class SettingsForm extends ConfigFormBase {
   /**
    * {@inheritdoc}
    */
+  public function validateForm(array &$form, FormStateInterface $form_state): void {
+    parent::validateForm($form, $form_state);
+    if ($form_state->getValue('add_consent_placeholders')) {
+      $category = (string) $form_state->getValue('consent_placeholder_category');
+      if (!preg_match('/^C\d{4}$/', $category)) {
+        $form_state->setErrorByName('consent_placeholder_category', $this->t('Enter a OneTrust category ID in the format C0004.'));
+      }
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $this->config('penn_onetrust.settings')
       ->set('domain_script', trim($form_state->getValue('domain_script')))
@@ -194,6 +245,11 @@ class SettingsForm extends ConfigFormBase {
       ->set('vimeo_dnt_value', (string) $form_state->getValue('vimeo_dnt_value'))
       ->set('create_revisions', (bool) $form_state->getValue('create_revisions'))
       ->set('rewrite_oembed', (bool) $form_state->getValue('rewrite_oembed'))
+      ->set('add_consent_placeholders', (bool) $form_state->getValue('add_consent_placeholders'))
+      ->set('consent_placeholder_category', (string) $form_state->getValue('consent_placeholder_category'))
+      ->set('consent_placeholder_heading', (string) $form_state->getValue('consent_placeholder_heading'))
+      ->set('consent_placeholder_message', (string) $form_state->getValue('consent_placeholder_message'))
+      ->set('consent_placeholder_button_label', (string) $form_state->getValue('consent_placeholder_button_label'))
       ->set('log_detections', (bool) $form_state->getValue('log_detections'))
       ->set('log_retention_days', (int) $form_state->getValue('log_retention_days'))
       ->set('cookie_button_label', (string) $form_state->getValue('cookie_button_label'))

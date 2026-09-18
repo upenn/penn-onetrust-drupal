@@ -218,26 +218,31 @@ class Scanner {
    * Computes the changes remediation would make to one field value.
    */
   protected function previewChanges(string $value, array $detectors): array {
-    $changes = [];
+    $handlers = [];
+    $includePlaceholders = (bool) $this->configFactory->get('penn_onetrust.settings')->get('add_consent_placeholders');
     foreach ($detectors as $detector) {
-      if (!$detector->supportsAutoFix()) {
+      if (!$detector->supportsAutoFix() && !$includePlaceholders) {
         continue;
       }
-      $result = $detector->remediateHtml($value, $this->handlerOptions());
-      foreach ($result->getChanges() as $change) {
-        $changes[] = $change;
-      }
-      $value = $result->getHtml();
+      $handlers[$detector->getPluginId()] = $detector->getHandler();
     }
-    return $changes;
+    return (new \Drupal\penn_onetrust\Embed\EmbedEngine($handlers))
+      ->remediateHtml($value, $this->handlerOptions())
+      ->getChanges();
   }
 
   /**
    * Handler options from configuration.
    */
   public function handlerOptions(): array {
+    $config = $this->configFactory->get('penn_onetrust.settings');
     return [
-      'vimeo_dnt_value' => (string) $this->configFactory->get('penn_onetrust.settings')->get('vimeo_dnt_value'),
+      'vimeo_dnt_value' => (string) $config->get('vimeo_dnt_value'),
+      'add_consent_placeholders' => (bool) $config->get('add_consent_placeholders'),
+      'consent_placeholder_category' => (string) $config->get('consent_placeholder_category'),
+      'consent_placeholder_heading' => (string) $config->get('consent_placeholder_heading'),
+      'consent_placeholder_message' => (string) $config->get('consent_placeholder_message'),
+      'consent_placeholder_button_label' => (string) $config->get('consent_placeholder_button_label'),
     ];
   }
 

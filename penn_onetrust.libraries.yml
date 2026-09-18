@@ -3,3 +3,13 @@ admin:
   css:
     theme:
       css/admin.css: {}
+
+placeholders:
+  version: 1.0.0
+  js:
+    js/placeholders.js: {}
+  css:
+    theme:
+      css/placeholders.css: {}
+  dependencies:
+    - core/drupalSettings

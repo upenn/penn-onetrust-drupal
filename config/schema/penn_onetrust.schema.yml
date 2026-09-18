@@ -26,6 +26,21 @@ penn_onetrust.settings:
     vimeo_dnt_value:
       type: string
       label: 'Vimeo DNT parameter value'
+    add_consent_placeholders:
+      type: boolean
+      label: 'Add consent placeholders for blocked iframe embeds'
+    consent_placeholder_category:
+      type: string
+      label: 'OneTrust category used by consent placeholders'
+    consent_placeholder_heading:
+      type: string
+      label: 'Consent placeholder heading'
+    consent_placeholder_message:
+      type: string
+      label: 'Consent placeholder message'
+    consent_placeholder_button_label:
+      type: string
+      label: 'Consent placeholder button label'
     verify_head_order:
       type: boolean
       label: 'Verify script order on rendered pages'
