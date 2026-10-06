@@ -8,6 +8,7 @@
 namespace Drupal\penn_onetrust\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\penn_onetrust\ScriptInserter;
@@ -21,8 +22,9 @@ class SettingsForm extends ConfigFormBase {
   public function __construct(
     protected readonly ScriptInserter $scriptInserter,
     ConfigFactoryInterface $config_factory,
+    TypedConfigManagerInterface $typed_config_manager,
   ) {
-    parent::__construct($config_factory);
+    parent::__construct($config_factory, $typed_config_manager);
   }
 
   /**
@@ -31,7 +33,8 @@ class SettingsForm extends ConfigFormBase {
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('penn_onetrust.script_inserter'),
-      $container->get('config.factory')
+      $container->get('config.factory'),
+      $container->get('config.typed')
     );
   }
 
