@@ -84,6 +84,21 @@ drush penn-onetrust:apply --embeds=vimeo               # fix just one embed type
 
 ---
 
+## Hiding the banner on non-production sites
+
+The persistent consent banner gets in the way when clients are testing a site. On the settings page, enable **Hide the banner on non-production hostnames** and list the hostnames where the OneTrust scripts should not be injected at all. On a matching host there is no banner, no auto-blocking, blocked-content placeholders load their embeds unconditionally, and the "Manage Cookies" footer button is hidden — the site behaves as if every visitor consented.
+
+The option is host-based on purpose: Drupal configuration is normally deployed unchanged to every environment, so the same settings can be safe in production and quiet on development and staging hosts. Keep your production hostname **out** of the list.
+
+- One hostname per line; lines starting with `#` are ignored.
+- A bare entry (`dev.example.com`) matches only that exact host.
+- A wildcard (`*.acquia-sites.com`) matches subdomains only — never the bare domain — so `example.com` can never be suppressed by `*.example.com`.
+- The defaults cover common local stacks: `localhost`, `127.0.0.1`, `*.lndo.site` (Lando), `*.ddev.site` (DDEV), `*.local`, `*.test`. Add your hosting platform's dev/staging domains.
+
+This applies to module injection only. In manual injection mode the snippet lives in your theme, so remove it from the theme on non-production sites yourself. And a compliance reminder: use this only for environments that are genuinely non-production — a suppressed host sets third-party cookies without asking.
+
+---
+
 ## The script-ordering requirement (please read this one)
 
 OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** in the page `<head>`. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
@@ -125,7 +140,7 @@ WordPress has the same ordering caveat, with the same honesty: the plugin hooks 
 
 - `src/Embed/` is a **pure-PHP engine** (no Drupal APIs) shared with the WordPress plugin (vendored at `includes/embed/` in [upenn/penn-onetrust-wordpress](https://github.com/upenn/penn-onetrust-wordpress), as `js/` and `css/` are into its `assets/`; keep the copies in sync).
 - New embed types: add a handler in `src/Embed/`, a plugin in `src/Plugin/EmbedDetector/` wrapping it — the scanner, report, batch and Drush pick it up automatically. Other modules can also alter definitions via `hook_penn_onetrust_embed_detector_info_alter()`.
-- Run the unit tests (33 tests / 89 assertions, no Drupal installation needed):
+- Run the unit tests (56 tests / 179 assertions, no Drupal installation needed):
   `phpunit -c phpunit.xml.dist` from the module directory.
 - Coding standards follow the Drupal coding standards (phpcs / drupal/drupal-extension ruleset); `hook_oembed_resource_data_alter()` performs the render-time media rewrite and is gated behind auto-fix mode.
 

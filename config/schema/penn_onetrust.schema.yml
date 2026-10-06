@@ -14,6 +14,12 @@ penn_onetrust.settings:
     skip_admin_paths:
       type: boolean
       label: 'Skip script injection on admin paths'
+    suppress_banner:
+      type: boolean
+      label: 'Suppress the consent banner on non-production hostnames'
+    suppress_banner_hosts:
+      type: string
+      label: 'Hostnames considered non-production'
     optanon_wrapper:
       type: boolean
       label: 'Include empty OptanonWrapper callback'

@@ -42,16 +42,22 @@ function penn_onetrust_page_attachments(array &$attachments) {
     return;
   }
 
+  // On suppressed (non-production) hosts the OneTrust scripts never load:
+  // no banner and no auto-blocking. The placeholder library still loads so
+  // already-remediated embeds render unconditionally for testers.
+  $suppressed = \Drupal::service('penn_onetrust.banner_suppressor')->isSuppressed();
+
   $attachments['#attached']['library'][] = 'penn_onetrust/placeholders';
   $attachments['#attached']['drupalSettings']['pennOnetrust']['placeholders'] = [
     'enabled' => (bool) $config->get('add_consent_placeholders'),
+    'suppressed' => $suppressed,
     'category' => (string) ($config->get('consent_placeholder_category') ?: 'C0004'),
     'heading' => (string) ($config->get('consent_placeholder_heading') ?: 'Content blocked by cookie preferences'),
     'message' => (string) ($config->get('consent_placeholder_message') ?: 'Update your cookie preferences to view this embedded content.'),
     'buttonLabel' => (string) ($config->get('consent_placeholder_button_label') ?: 'Manage cookie preferences'),
   ];
 
-  if ($config->get('script_injection') !== 'module') {
+  if ($suppressed || $config->get('script_injection') !== 'module') {
     return;
   }
 

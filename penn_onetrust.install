@@ -121,3 +121,13 @@ function penn_onetrust_update_10002(): void {
   \Drupal::state()->delete('penn_onetrust.head_check');
   \Drupal::state()->delete('penn_onetrust.head_check_warned');
 }
+
+/**
+ * Adds banner-suppression defaults for existing installs (off by default).
+ */
+function penn_onetrust_update_10003(): void {
+  \Drupal::configFactory()->getEditable('penn_onetrust.settings')
+    ->set('suppress_banner', FALSE)
+    ->set('suppress_banner_hosts', "localhost\n127.0.0.1\n*.lndo.site\n*.ddev.site\n*.local\n*.test")
+    ->save();
+}
