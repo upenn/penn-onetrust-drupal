@@ -91,9 +91,9 @@ The persistent consent banner gets in the way when clients are testing a site. O
 The option is host-based on purpose: Drupal configuration is normally deployed unchanged to every environment, so the same settings can be safe in production and quiet on development and staging hosts. Keep your production hostname **out** of the list.
 
 - One hostname per line; lines starting with `#` are ignored.
-- A bare entry (`dev.example.com`) matches only that exact host.
-- A wildcard (`*.acquia-sites.com`) matches subdomains only — never the bare domain — so `example.com` can never be suppressed by `*.example.com`.
-- The defaults cover common local stacks: `localhost`, `127.0.0.1`, `*.lndo.site` (Lando), `*.ddev.site` (DDEV), `*.local`, `*.test`. Add your hosting platform's dev/staging domains.
+- A bare entry (`dev.example.com`) matches only that exact host; a wildcard (`*.example.com`) matches subdomains only — never the bare domain — so `example.com` can never be suppressed by `*.example.com`.
+- On Pantheon, enter your non-production platform domains exactly: `dev-my-site.pantheonsite.io`, `test-my-site.pantheonsite.io`, and any Multidev environments (`pr-42-my-site.pantheonsite.io`); older sites use `pantheon.io` instead of `pantheonsite.io`. Do **not** reach for `*.pantheonsite.io` as a shortcut — the live environment also answers on `live-my-site.pantheonsite.io`, and a wildcard would hide the banner there. Production is reached on your real domain (e.g. `mysite.upenn.edu`), which never appears in this list.
+- The defaults cover common local stacks: `localhost`, `127.0.0.1`, `*.lndo.site` (Lando), `*.ddev.site` (DDEV), `*.local`, `*.test`.
 
 This applies to module injection only. In manual injection mode the snippet lives in your theme, so remove it from the theme on non-production sites yourself. And a compliance reminder: use this only for environments that are genuinely non-production — a suppressed host sets third-party cookies without asking.
 

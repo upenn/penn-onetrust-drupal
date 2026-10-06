@@ -119,7 +119,7 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'textarea',
       '#title' => $this->t('Non-production hostnames'),
       '#default_value' => (string) $config->get('suppress_banner_hosts'),
-      '#description' => $this->t('One hostname per line; lines starting with # are ignored. A pattern like <em>*.acquia-sites.com</em> matches subdomains only, never the bare domain. Because configuration is normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname.'),
+      '#description' => $this->t('One hostname per line; lines starting with # are ignored. A pattern like <em>*.staging.example.com</em> matches subdomains only, never the bare domain. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. <em>dev-my-site.pantheonsite.io</em>) rather than a wildcard, which would also match your live environment. Because configuration is normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname.'),
       '#rows' => 5,
       '#states' => ['visible' => [':input[name="suppress_banner"]' => ['checked' => TRUE]]],
     ];

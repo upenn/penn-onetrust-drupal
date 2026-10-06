@@ -32,10 +32,10 @@ final class BannerSuppressorTest extends TestCase {
    * Wildcards match subdomains but never the bare domain.
    */
   public function wildcardsMatchSubdomainsOnly(): void {
-    $patterns = "*.acquia-sites.com";
-    self::assertTrue(BannerSuppressor::hostMatches('devsdf3.acquia-sites.com', $patterns));
-    self::assertTrue(BannerSuppressor::hostMatches('stage.acquia-sites.com', $patterns));
-    self::assertFalse(BannerSuppressor::hostMatches('acquia-sites.com', $patterns));
+    $patterns = "*.pantheonsite.io";
+    self::assertTrue(BannerSuppressor::hostMatches('dev-my-site.pantheonsite.io', $patterns));
+    self::assertTrue(BannerSuppressor::hostMatches('test-my-site.pantheonsite.io', $patterns));
+    self::assertFalse(BannerSuppressor::hostMatches('pantheonsite.io', $patterns));
   }
 
   /**
