@@ -9,6 +9,12 @@ services:
     class: Drupal\penn_onetrust\ScriptInserter
     autowire: true
 
+  penn_onetrust.banner_suppressor:
+    class: Drupal\penn_onetrust\BannerSuppressor
+    autowire: true
+  Drupal\penn_onetrust\BannerSuppressor:
+    alias: penn_onetrust.banner_suppressor
+
   penn_onetrust.scanner:
     class: Drupal\penn_onetrust\Scanner
     autowire: true

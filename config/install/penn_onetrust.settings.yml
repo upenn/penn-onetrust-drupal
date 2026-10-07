@@ -2,6 +2,14 @@ domain_script: ''
 script_injection: module
 mode: report_only
 skip_admin_paths: true
+suppress_banner: false
+suppress_banner_hosts: |-
+  localhost
+  127.0.0.1
+  *.lndo.site
+  *.ddev.site
+  *.local
+  *.test
 optanon_wrapper: true
 create_revisions: true
 rewrite_oembed: true

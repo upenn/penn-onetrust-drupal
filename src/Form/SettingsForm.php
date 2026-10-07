@@ -11,6 +11,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\penn_onetrust\BannerSuppressor;
 use Drupal\penn_onetrust\ScriptInserter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -107,6 +108,20 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Skip injection on admin pages'),
       '#default_value' => $config->get('skip_admin_paths'),
+    ];
+    $form['scripts']['suppress_banner'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Hide the banner on non-production hostnames'),
+      '#default_value' => (bool) $config->get('suppress_banner'),
+      '#description' => $this->t('On the hostnames listed below, the OneTrust scripts are not injected at all: no banner, no auto-blocking, and blocked-content placeholders load their embeds unconditionally. Meant for development and staging sites where the persistent banner gets in the way of testing. Applies to module injection only — in manual mode, remove the snippet from your theme on those sites instead.'),
+    ];
+    $form['scripts']['suppress_banner_hosts'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('Non-production hostnames'),
+      '#default_value' => (string) $config->get('suppress_banner_hosts'),
+      '#description' => $this->t('One hostname per line; lines starting with # are ignored. A pattern like <em>*.staging.example.com</em> matches subdomains only, never the bare domain. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. <em>dev-my-site.pantheonsite.io</em>) rather than a wildcard, which would also match your live environment. Because configuration is normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname.'),
+      '#rows' => 5,
+      '#states' => ['visible' => [':input[name="suppress_banner"]' => ['checked' => TRUE]]],
     ];
     $form['scripts']['verify_head_order'] = [
       '#type' => 'checkbox',
@@ -232,6 +247,9 @@ class SettingsForm extends ConfigFormBase {
         $form_state->setErrorByName('consent_placeholder_category', $this->t('Enter a OneTrust category ID in the format C0004.'));
       }
     }
+    if ($form_state->getValue('suppress_banner') && BannerSuppressor::parsePatterns((string) $form_state->getValue('suppress_banner_hosts')) === []) {
+      $form_state->setErrorByName('suppress_banner_hosts', $this->t('List at least one hostname to suppress the banner on, or turn the option off.'));
+    }
   }
 
   /**
@@ -243,6 +261,8 @@ class SettingsForm extends ConfigFormBase {
       ->set('script_injection', $form_state->getValue('script_injection'))
       ->set('optanon_wrapper', (bool) $form_state->getValue('optanon_wrapper'))
       ->set('skip_admin_paths', (bool) $form_state->getValue('skip_admin_paths'))
+      ->set('suppress_banner', (bool) $form_state->getValue('suppress_banner'))
+      ->set('suppress_banner_hosts', trim((string) $form_state->getValue('suppress_banner_hosts')))
       ->set('verify_head_order', (bool) $form_state->getValue('verify_head_order'))
       ->set('mode', $form_state->getValue('mode'))
       ->set('vimeo_dnt_value', (string) $form_state->getValue('vimeo_dnt_value'))

@@ -11,6 +11,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Routing\AdminContext;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\penn_onetrust\BannerSuppressor;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -34,6 +35,7 @@ class HeadOrderVerifier implements EventSubscriberInterface {
     protected readonly AdminContext $adminContext,
     protected readonly StateInterface $state,
     protected readonly LoggerChannelFactoryInterface $loggerFactory,
+    protected readonly BannerSuppressor $bannerSuppressor,
   ) {}
 
   /**
@@ -94,6 +96,11 @@ class HeadOrderVerifier implements EventSubscriberInterface {
       return FALSE;
     }
     if ($config->get('skip_admin_paths') && $this->adminContext->isAdminRoute()) {
+      return FALSE;
+    }
+    // On suppressed hosts the scripts are deliberately absent; that is not
+    // an ordering problem to report.
+    if ($this->bannerSuppressor->isSuppressed()) {
       return FALSE;
     }
     return TRUE;
