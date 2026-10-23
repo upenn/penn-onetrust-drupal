@@ -44,6 +44,21 @@ final class CatalogHandlerTest extends TestCase {
 
   /**
    * @test
+   * Podcast players are catalogued, so they can get consent placeholders.
+   */
+  public function podcastProvidersBreakContent(): void {
+    $html = '<iframe src="https://play.libsyn.com/embed/episode/id/36397035/height/392/theme/modern"></iframe>'
+      . '<iframe src="https://www.buzzsprout.com/123/456?client_source=small_player"></iframe>'
+      . '<iframe src="https://embed.podcasts.apple.com/us/podcast/abc/id123"></iframe>';
+    $findings = $this->handler->detect($html);
+    self::assertSame(['libsyn', 'buzzsprout', 'apple_podcasts'], array_map(static fn($f) => $f->embedType, $findings));
+    foreach ($findings as $finding) {
+      self::assertSame(Finding::SEVERITY_BREAKS_CONTENT, $finding->severity);
+    }
+  }
+
+  /**
+   * @test
    * reCAPTCHA iframes and its script are flagged as workflow breakers.
    */
   public function recaptchaMayBreakWorkflows(): void {
