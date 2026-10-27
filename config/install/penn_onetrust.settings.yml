@@ -1,4 +1,4 @@
-domain_script: ''
+domain_script: '019efefd-a67f-723b-a8f3-c265c8af6b83'
 script_injection: module
 mode: report_only
 skip_admin_paths: true

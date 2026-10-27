@@ -45,7 +45,7 @@ The provider catalog lives in `src/Embed/ProviderCatalog.php` as plain data; sit
 1. Copy the `penn_onetrust` folder into your site's `modules/` directory (e.g. `modules/custom/penn_onetrust`), or install via Composer: `composer require penn/penn_onetrust`.
 2. Enable **Penn OneTrust Implementation & Remediation** on the Extend page (`/admin/modules`).
 3. Go to **Configuration → System → Penn OneTrust** (`/admin/config/system/penn-onetrust`).
-4. Paste your site's **OneTrust domain script ID** (the GUID from your site's OneTrust snippet — each site normally has its own) and save. Until this is set, no scripts are injected and the audit report shows a red warning.
+4. Check the **OneTrust domain script ID**. It is pre-filled with the university-wide ID, `019efefd-a67f-723b-a8f3-c265c8af6b83`, which every site on the upenn.edu domain shares. You don't need a separate ID for your site: change it only if OneTrust has issued your site its own. To try the banner before launch, see [Testing with the OneTrust test script](#testing-with-the-onetrust-test-script).
 5. Click **Verify script order** guidance below — or simply visit a page on your site and check the audit report's "Script order" status.
 6. Place the **Manage Cookies (OneTrust)** block in your footer (Block layout → Place block). This satisfies the university requirement for a "Manage Cookies" link on every page. (WordPress users: see the WordPress section.)
 
@@ -81,6 +81,23 @@ drush penn-onetrust:apply --dry-run                    # same preview via apply
 drush penn-onetrust:apply                              # requires auto-fix mode
 drush penn-onetrust:apply --embeds=vimeo               # fix just one embed type
 ```
+
+---
+
+## Testing with the OneTrust test script
+
+Add `-test` to the end of the domain script ID on the settings page and save:
+
+| | Domain script ID |
+|---|---|
+| Production (default) | `019efefd-a67f-723b-a8f3-c265c8af6b83` |
+| Test | `019efefd-a67f-723b-a8f3-c265c8af6b83-test` |
+
+With `-test` on the end, OneTrust serves its test script and banner, so nothing is recorded against production consent data. While it is on, the settings page shows a warning and the audit report's status strip shows the ID with *(test mode)*. **Remove `-test` and save before launch.** In manual injection mode, copy the snippet again after changing the ID, because the ID appears in it twice.
+
+The settings page accepts only a well-formed ID, optionally ending in exactly `-test`, so a typo such as `_test`, `-TEST` or `- test` is rejected instead of silently loading nothing.
+
+This is not the same as [hiding the banner on non-production sites](#hiding-the-banner-on-non-production-sites). The test script still shows a banner and blocks cookies, which makes it the right way to check the banner. Banner suppression skips OneTrust entirely. (The `*.test` entry in the hostname list is a local-hostname pattern and has nothing to do with the `-test` ID suffix.)
 
 ---
 
@@ -120,7 +137,7 @@ So the module ships with three safeguards:
 The companion plugin lives in its own repository, [upenn/penn-onetrust-wordpress](https://github.com/upenn/penn-onetrust-wordpress), with the same embed engine (the detection/fix code is shared verbatim), the same report-only-first model, the same action log with rollback, and the same university "Manage Cookies" footer requirement (as a toggle or `[penn_onetrust_cookie_settings]` shortcode).
 
 1. Copy that repository's contents into `wp-content/plugins/penn-onetrust/` and activate it.
-2. **Settings → Penn OneTrust**: paste the domain script ID, save, then click **Verify head order now**.
+2. **Settings → Penn OneTrust**: the domain script ID is pre-filled with the same university-wide ID. Save, then click **Verify head order now**.
 3. **Tools → OneTrust audit**: run the scan, preview, and (after switching to auto-fix) apply.
 
 WordPress has the same ordering caveat, with the same honesty: the plugin hooks `wp_head` at the earliest priority, which beats every plugin-added script, but it cannot beat scripts hard-coded in `header.php` above `wp_head()`. The **Verify head order** button fetches your home page and checks the real order; manual mode + a snippet pasted at the top of `header.php` gives the hard guarantee.
@@ -133,7 +150,7 @@ WordPress has the same ordering caveat, with the same honesty: the plugin hooks 
 - **Scanned content:** nodes, custom blocks, and media on Drupal; posts, pages and public custom post types on WordPress. Embeds inside custom templates, views rewritten as raw markup, or non-public REST content are not in scope — a developer can extend the detector plugins (see below).
 - **Multilingual sites** are scanned per translation; fixes and rollback work per translation.
 - **The module does not load web fonts** in its admin UI (EB Garamond / Roboto fall back to system fonts if your site doesn't already serve them). A privacy tool should not make third-party font requests.
-- **No account identifiers ship with the module.** Your OneTrust domain script ID is configuration on your site, never baked into shared code.
+- **The only identifier that ships with the module is the public, university-wide OneTrust domain script ID** (the same one www.upenn.edu serves). It is the install default and can be changed on the settings page.
 - If you uninstall the Drupal module, its action-log table is removed with it — roll back or export anything you need first.
 
 ## For developers

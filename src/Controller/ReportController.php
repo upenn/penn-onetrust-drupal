@@ -15,6 +15,7 @@ use Drupal\Core\Url;
 use Drupal\penn_onetrust\ActionLogger;
 use Drupal\penn_onetrust\Batch\BatchRunner;
 use Drupal\penn_onetrust\Scanner;
+use Drupal\penn_onetrust\ScriptInserter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Response;
 /**
@@ -80,8 +81,16 @@ class ReportController extends ControllerBase {
     $guid = (string) $config->get('domain_script');
     $items[] = [
       'label' => $this->t('OneTrust script ID'),
-      'value' => $guid !== '' ? $guid : $this->t('Not set'),
-      'state' => $guid !== '' ? 'ok' : 'error',
+      'value' => match (TRUE) {
+        $guid === '' => $this->t('Not set'),
+        ScriptInserter::isTestId($guid) => $this->t('@guid (test mode)', ['@guid' => $guid]),
+        default => $guid,
+      },
+      'state' => match (TRUE) {
+        $guid === '' => 'error',
+        ScriptInserter::isTestId($guid) => 'warn',
+        default => 'ok',
+      },
     ];
 
     $items[] = [
@@ -211,7 +220,15 @@ class ReportController extends ControllerBase {
     if ((string) $config->get('domain_script') === '') {
       $notices['guid'] = [
         'tone' => 'error',
-        'message' => $this->t('No OneTrust domain script ID is configured, so the consent scripts are not being injected. Add it in <a href=":url">Penn OneTrust settings</a>.', [
+        'message' => $this->t('No OneTrust domain script ID is configured, so the consent scripts are not being injected. Save <a href=":url">Penn OneTrust settings</a> to use the university-wide ID.', [
+          ':url' => Url::fromRoute('penn_onetrust.settings')->toString(),
+        ]),
+      ];
+    }
+    elseif (ScriptInserter::isTestId((string) $config->get('domain_script'))) {
+      $notices['guid'] = [
+        'tone' => 'info',
+        'message' => $this->t('Test mode: the OneTrust ID ends in “-test”, so OneTrust serves its test script and banner and no consent is recorded against production data. Remove “-test” in <a href=":url">Penn OneTrust settings</a> before launch.', [
           ':url' => Url::fromRoute('penn_onetrust.settings')->toString(),
         ]),
       ];
