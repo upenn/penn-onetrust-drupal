@@ -29,6 +29,22 @@ class ScriptInserter {
    */
   private const CDN = 'https://cdn.cookielaw.org';
 
+  /**
+   * The university-wide OneTrust property ID (as served on www.upenn.edu).
+   *
+   * One ID covers every site on the upenn.edu domain, so it is the install
+   * default. Change it only if OneTrust has issued a site its own property.
+   */
+  public const DEFAULT_DOMAIN_SCRIPT = '019efefd-a67f-723b-a8f3-c265c8af6b83';
+
+  /**
+   * Suffix that makes OneTrust serve its test script instead of production.
+   *
+   * The same ID (with the suffix) is used in both the OtAutoBlock.js path and
+   * data-domain-script, so appending it to the configured ID is all it takes.
+   */
+  public const TEST_SUFFIX = '-test';
+
   public function __construct(
     protected readonly ConfigFactoryInterface $configFactory,
   ) {}
@@ -38,6 +54,20 @@ class ScriptInserter {
    */
   public function getDomainScript(): string {
     return trim((string) $this->configFactory->get('penn_onetrust.settings')->get('domain_script'));
+  }
+
+  /**
+   * Whether an ID loads OneTrust's test script (ends in "-test").
+   */
+  public static function isTestId(string $guid): bool {
+    return str_ends_with(trim($guid), self::TEST_SUFFIX);
+  }
+
+  /**
+   * Whether the configured ID loads OneTrust's test script.
+   */
+  public function isTestMode(): bool {
+    return self::isTestId($this->getDomainScript());
   }
 
   /**

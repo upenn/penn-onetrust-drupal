@@ -63,9 +63,16 @@ class SettingsForm extends ConfigFormBase {
     $form['#attached']['library'][] = 'penn_onetrust/admin';
     $form['#attributes']['class'][] = 'penn-onetrust-form';
 
-    if ($this->scriptInserter->getDomainScript() === '') {
-      $this->messenger()->addWarning($this->t('No OneTrust domain script ID is set yet, so the consent scripts are not being injected. Find the ID in your OneTrust portal and paste it below.'));
+    $guid = $this->scriptInserter->getDomainScript();
+    if ($guid === '') {
+      $this->messenger()->addWarning($this->t('No OneTrust domain script ID is saved yet, so the consent scripts are not being injected. The university-wide ID has been filled in below; save this form to start injecting.'));
     }
+    elseif ($this->scriptInserter->isTestMode()) {
+      $this->messenger()->addWarning($this->t('Test mode: the ID ends in “-test”, so OneTrust serves its test script and banner and no consent is recorded against production data. Remove “-test” from the ID below before launch.'));
+    }
+
+    $production = ScriptInserter::DEFAULT_DOMAIN_SCRIPT;
+    $test = $production . ScriptInserter::TEST_SUFFIX;
 
     $form['scripts'] = [
       '#type' => 'details',
@@ -76,8 +83,11 @@ class SettingsForm extends ConfigFormBase {
     $form['scripts']['domain_script'] = [
       '#type' => 'textfield',
       '#title' => $this->t('OneTrust domain script ID'),
-      '#default_value' => $config->get('domain_script'),
-      '#description' => $this->t('The GUID from your site’s OneTrust script snippet, e.g. <em>019efefd-xxxx-xxxx-xxxx-xxxxxxxxxxxx</em>. Each site normally has its own ID. The module never sends it anywhere except cdn.cookielaw.org.'),
+      '#default_value' => $guid !== '' ? $guid : $production,
+      '#description' => $this->t('Pre-filled with the university-wide OneTrust ID, which every site on the upenn.edu domain shares. Change it only if OneTrust has issued your site its own ID. The module never sends it anywhere except cdn.cookielaw.org.')
+        . '<br><strong>' . $this->t('Testing:') . '</strong> ' . $this->t('add <code>-test</code> to the end of the ID and save. OneTrust then serves its test script and banner, so nothing is recorded against production consent data. Remove <code>-test</code> before launch.')
+        . '<br>' . $this->t('Production: <code>@production</code>', ['@production' => $production])
+        . '<br>' . $this->t('Test: <code>@test</code>', ['@test' => $test]),
       '#maxlength' => 128,
     ];
     $form['scripts']['script_injection'] = [
@@ -241,6 +251,12 @@ class SettingsForm extends ConfigFormBase {
    */
   public function validateForm(array &$form, FormStateInterface $form_state): void {
     parent::validateForm($form, $form_state);
+    $guid = trim((string) $form_state->getValue('domain_script'));
+    if ($guid !== '' && !preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(-test)?$/', $guid)) {
+      $form_state->setErrorByName('domain_script', $this->t('Enter the OneTrust ID exactly as issued, e.g. <code>@production</code>, or with <code>-test</code> on the end for testing.', [
+        '@production' => ScriptInserter::DEFAULT_DOMAIN_SCRIPT,
+      ]));
+    }
     if ($form_state->getValue('add_consent_placeholders')) {
       $category = (string) $form_state->getValue('consent_placeholder_category');
       if (!preg_match('/^C\d{4}$/', $category)) {
