@@ -9,7 +9,7 @@
 
 namespace Drupal\penn_onetrust\Drush\Commands;
 
-use Drupal\penn_onetrust\Batch\BatchRunner;
+use Consolidation\OutputFormatters\StructuredData\RowsOfFields;
 use Drupal\penn_onetrust\Scanner;
 use Drush\Attributes as CLI;
 use Drush\Commands\DrushCommands;
@@ -20,21 +20,56 @@ use Drush\Commands\DrushCommands;
 final class PennOnetrustCommands extends DrushCommands {
 
   /**
+   * Output columns of penn-onetrust:scan.
+   */
+  public const SCAN_FIELDS = [
+    'entity_type' => 'Entity type',
+    'entity_id' => 'Entity ID',
+    'title' => 'Title',
+    'field' => 'Field',
+    'langcode' => 'Language',
+    'embed' => 'Embed',
+    'status' => 'Status',
+    'severity' => 'Severity',
+    'url' => 'URL',
+  ];
+
+  /**
+   * Output columns of penn-onetrust:preview and penn-onetrust:apply.
+   *
+   * Shared so that apply --dry-run (which returns preview rows) and a real
+   * apply produce the same columns.
+   */
+  public const CHANGE_FIELDS = [
+    'entity_type' => 'Entity type',
+    'entity_id' => 'Entity ID',
+    'field' => 'Field',
+    'langcode' => 'Language',
+    'embed' => 'Embed',
+    'from' => 'From',
+    'to' => 'To',
+    'log_ids' => 'Log IDs',
+  ];
+
+  /**
    * Scans content for embeds affected by OneTrust auto-blocking.
    */
   #[CLI\Command(name: 'penn-onetrust:scan', aliases: ['pots'])]
   #[CLI\Option(name: 'entity-types', description: 'Comma-separated entity types to scan (defaults to node,block_content,media as available).')]
   #[CLI\Option(name: 'embeds', description: 'Comma-separated embed types to restrict to (youtube, vimeo, google_maps, wistia, box).')]
-  #[CLI\Usage(name: 'drush penn-onetrust:scan --format=csv > audit.csv', description: 'Export the full audit as CSV.')]
-  public function scan(array $options = ['entity-types' => NULL, 'embeds' => NULL]): array {
+  #[CLI\FieldLabels(labels: self::SCAN_FIELDS)]
+  #[CLI\DefaultTableFields(fields: ['entity_type', 'entity_id', 'field', 'embed', 'status', 'severity', 'url'])]
+  #[CLI\Usage(name: 'drush penn-onetrust:scan --format=csv > audit.csv', description: 'Export the full audit as CSV, with a header row.')]
+  #[CLI\Usage(name: 'terminus drush site.env -- penn-onetrust:scan --format=csv > audit.csv', description: 'The same on Pantheon. The "--" keeps Terminus from taking --format for itself.')]
+  public function scan(array $options = ['entity-types' => NULL, 'embeds' => NULL, 'format' => 'table']): RowsOfFields {
     /** @var \Drupal\penn_onetrust\Scanner $scanner */
     $scanner = \Drupal::service('penn_onetrust.scanner');
     $rows = $this->runScan($scanner, $options['entity-types'], $options['embeds']);
-    $this->logger()->success(dt('Scanned @count items, found @findings affected embed(s).', [
+    $this->summary($options, dt('Scanned @count items, found @findings affected embed(s).', [
       '@count' => $this->scanned,
       '@findings' => count($rows),
     ]));
-    return $this->compactRows($rows);
+    return new RowsOfFields($this->compactRows($rows));
   }
 
   /**
@@ -43,7 +78,10 @@ final class PennOnetrustCommands extends DrushCommands {
   #[CLI\Command(name: 'penn-onetrust:preview', aliases: ['potp'])]
   #[CLI\Option(name: 'entity-types', description: 'Comma-separated entity types to scan.')]
   #[CLI\Option(name: 'embeds', description: 'Comma-separated embed types to restrict to.')]
-  public function preview(array $options = ['entity-types' => NULL, 'embeds' => NULL]): array {
+  #[CLI\FieldLabels(labels: self::CHANGE_FIELDS)]
+  #[CLI\DefaultTableFields(fields: ['entity_type', 'entity_id', 'field', 'embed', 'from', 'to'])]
+  #[CLI\Usage(name: 'drush penn-onetrust:preview --format=csv > planned-changes.csv', description: 'Export the planned changes as CSV.')]
+  public function preview(array $options = ['entity-types' => NULL, 'embeds' => NULL, 'format' => 'table']): RowsOfFields {
     /** @var \Drupal\penn_onetrust\Scanner $scanner */
     $scanner = \Drupal::service('penn_onetrust.scanner');
     $rows = $this->runScan($scanner, $options['entity-types'], $options['embeds'], TRUE);
@@ -55,14 +93,16 @@ final class PennOnetrustCommands extends DrushCommands {
           'entity_type' => $row['entity_type'],
           'entity_id' => $row['entity_id'],
           'field' => $row['field_name'],
+          'langcode' => $row['langcode'],
           'embed' => $change['embed_type'],
           'from' => $change['from'],
           'to' => $change['to'],
+          'log_ids' => '',
         ];
       }
     }
-    $this->logger()->success(dt('Dry run: @count planned change(s). Nothing was modified.', ['@count' => count($changes)]));
-    return $changes;
+    $this->summary($options, dt('Dry run: @count planned change(s). Nothing was modified.', ['@count' => count($changes)]));
+    return new RowsOfFields($changes);
   }
 
   /**
@@ -75,12 +115,15 @@ final class PennOnetrustCommands extends DrushCommands {
   #[CLI\Option(name: 'force', description: 'Apply even if the module is in report-only mode (the mode is not changed).')]
   #[CLI\Usage(name: 'drush penn-onetrust:apply --dry-run', description: 'Preview all changes first.')]
   #[CLI\Usage(name: 'drush penn-onetrust:apply --embeds=vimeo --force', description: 'Fix only Vimeo embeds even in report-only mode.')]
+  #[CLI\FieldLabels(labels: self::CHANGE_FIELDS)]
+  #[CLI\DefaultTableFields(fields: ['entity_type', 'entity_id', 'field', 'embed', 'from', 'to', 'log_ids'])]
   public function apply(array $options = [
     'entity-types' => NULL,
     'embeds' => NULL,
     'dry-run' => FALSE,
     'force' => FALSE,
-  ]): array {
+    'format' => 'table',
+  ]): RowsOfFields {
     /** @var \Drupal\penn_onetrust\Remediator $remediator */
     $remediator = \Drupal::service('penn_onetrust.remediator');
     /** @var \Drupal\penn_onetrust\Scanner $scanner */
@@ -90,7 +133,11 @@ final class PennOnetrustCommands extends DrushCommands {
       throw new \Exception(dt('The module is in report-only mode. Re-run with --force, or switch the mode at /admin/config/system/penn-onetrust.'));
     }
     if (!empty($options['dry-run'])) {
-      return $this->preview(['entity-types' => $options['entity-types'], 'embeds' => $options['embeds']]);
+      return $this->preview([
+        'entity-types' => $options['entity-types'],
+        'embeds' => $options['embeds'],
+        'format' => $options['format'],
+      ]);
     }
 
     $entityTypes = $this->resolveEntityTypes($scanner, $options['entity-types']);
@@ -106,6 +153,8 @@ final class PennOnetrustCommands extends DrushCommands {
             $results[] = [
               'entity_type' => $entityTypeId,
               'entity_id' => $entity->id(),
+              'field' => $change['field_name'] ?? '',
+              'langcode' => $change['langcode'] ?? '',
               'embed' => $change['embed_type'],
               'from' => $change['from'],
               'to' => $change['to'],
@@ -116,8 +165,24 @@ final class PennOnetrustCommands extends DrushCommands {
       }
     }
 
-    $this->logger()->success(dt('Applied @count fix(es); every change is in the action log.', ['@count' => count($results)]));
-    return $results;
+    $this->summary($options, dt('Applied @count fix(es); every change is in the action log.', ['@count' => count($results)]));
+    return new RowsOfFields($results);
+  }
+
+  /**
+   * Logs a command's closing summary without polluting exported data.
+   *
+   * Drush logs to stderr, but some wrappers (Terminus over SSH, CI runners)
+   * merge stderr into stdout. For machine-readable formats the summary is
+   * logged at info level, shown only with -v, so redirected output contains
+   * nothing but the data.
+   */
+  protected function summary(array $options, string $message): void {
+    if (($options['format'] ?? 'table') === 'table') {
+      $this->logger()->success($message);
+      return;
+    }
+    $this->logger()->info($message);
   }
 
   /**

@@ -82,6 +82,18 @@ drush penn-onetrust:apply                              # requires auto-fix mode
 drush penn-onetrust:apply --embeds=vimeo               # fix just one embed type
 ```
 
+All three commands print a table by default and support Drush's standard output options:
+- `--format`: `csv`, `tsv`, `json` or `yaml`. CSV includes a header row.
+- `--fields`: pick columns, e.g. `--fields=entity_id,url,status`.
+
+When you choose a format other than the table, the closing summary line ("Scanned … items") is logged only with `-v`, so redirected output contains nothing but the data.
+
+**On Pantheon,** put `--` between the site and the Drush command, or Terminus treats `--format` as its own option:
+
+```
+terminus drush site.env -- penn-onetrust:scan --format=csv > audit.csv
+```
+
 ---
 
 ## Testing with the OneTrust test script
