@@ -67,7 +67,39 @@
   function isBlockedIframe(iframe) {
     return iframe.matches('iframe[data-src][class*="optanon-category-"]') &&
       !iframe.closest('[data-penn-onetrust-placeholder="true"]') &&
+      !iframe.hasAttribute('data-penn-onetrust-released') &&
       !isUtilityIframe(iframe);
+  }
+
+  // The iframe a placeholder gates, whether it is inside the placeholder or
+  // has been released next to it.
+  function placeholderIframe(wrapper) {
+    return wrapper.pennOnetrustIframe || wrapper.querySelector('iframe[data-src]');
+  }
+
+  // On consent, move the iframe out of the placeholder to where the original
+  // markup had it, so theme CSS that sizes embeds (direct-child selectors,
+  // percentage heights in aspect-ratio containers) applies exactly as it
+  // would without the placeholder. Moving an iframe reloads it, so this
+  // happens before src is set.
+  function releaseIframe(wrapper, iframe) {
+    if (iframe.parentNode !== wrapper) {
+      return;
+    }
+    wrapper.pennOnetrustIframe = iframe;
+    iframe.setAttribute('data-penn-onetrust-released', 'true');
+    wrapper.parentNode.insertBefore(iframe, wrapper);
+    wrapper.hidden = true;
+  }
+
+  // On withdrawn consent, put the iframe back inside the placeholder.
+  function restoreIframe(wrapper, iframe) {
+    if (iframe.parentNode === wrapper) {
+      return;
+    }
+    wrapper.appendChild(iframe);
+    iframe.removeAttribute('data-penn-onetrust-released');
+    wrapper.hidden = false;
   }
 
   function buildMessage(config) {
@@ -116,20 +148,26 @@
       // test behaves as fully consented.
       var consented = settings().suppressed || hasConsent(category, eventGroups);
       var message = wrapper.querySelector('.penn-onetrust-placeholder__message');
-      var iframe = wrapper.querySelector('iframe[data-src]');
+      var iframe = placeholderIframe(wrapper);
 
       wrapper.classList.toggle('is-consented', consented);
       if (message) {
         message.hidden = consented;
       }
-      if (!iframe) {
+      if (!iframe || !wrapper.parentNode) {
         return;
       }
-      if (consented && iframe.getAttribute('src') !== iframe.getAttribute('data-src')) {
-        iframe.setAttribute('src', iframe.getAttribute('data-src'));
+      if (consented) {
+        releaseIframe(wrapper, iframe);
+        if (iframe.getAttribute('src') !== iframe.getAttribute('data-src')) {
+          iframe.setAttribute('src', iframe.getAttribute('data-src'));
+        }
       }
-      if (!consented && iframe.getAttribute('src') === iframe.getAttribute('data-src')) {
-        iframe.removeAttribute('src');
+      else {
+        if (iframe.getAttribute('src') === iframe.getAttribute('data-src')) {
+          iframe.removeAttribute('src');
+        }
+        restoreIframe(wrapper, iframe);
       }
     });
   }

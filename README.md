@@ -87,7 +87,7 @@ What to expect:
 - **On suppressed (non-production) hosts** gated media load straight away, as with other placeholders.
 - **Gating is skipped when OneTrust can't load**, which happens in module injection mode with no domain script ID set. Otherwise every video would stay hidden.
 - **The audit report** lists gated YouTube and Vimeo media as *Already compliant*. Other oEmbed providers stay in the report for a person to check, because only video and rich embeds are iframes; photo and link embeds are not gated.
-- **Themes** that style the player with direct-child selectors (for example `.field > iframe`) may need to account for the placeholder `<div>` around the iframe. The `media-oembed-content` class is kept.
+- **Theme styling still applies after consent.** Once a visitor consents, the iframe is moved out of the placeholder back to where core rendered it, so theme CSS that sizes videos (direct-child selectors such as `.field > iframe`, aspect-ratio containers) works as it did without the module. Until consent, the placeholder message sits where the video would be. This applies to body-field placeholders too.
 
 ## Command line (optional, for large sites)
 
