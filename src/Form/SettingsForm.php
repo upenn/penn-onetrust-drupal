@@ -201,7 +201,7 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Add placeholders for iframe embeds that OneTrust will block'),
       '#default_value' => (bool) $config->get('add_consent_placeholders'),
-      '#description' => $this->t('When auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. UserWay accessibility widgets are skipped and should be exempt from blocking instead.'),
+      '#description' => $this->t('Does two things. <strong>In stored content:</strong> when auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. <strong>On every page:</strong> any iframe that OneTrust blocks after the page loads (its src moved to data-src and given an optanon-category class) gets the same placeholder instead of a blank box. This includes videos that a theme’s click-to-play player adds when the visitor presses play. UserWay accessibility widgets are skipped and should be exempt from blocking instead. Remote video media rendered by Drupal core’s oEmbed formatter are gated separately by “Gate oEmbed media behind OneTrust consent” and show their placeholder whether or not this is checked.'),
     ];
     $form['remediation']['placeholders']['consent_placeholder_category'] = [
       '#type' => 'textfield',

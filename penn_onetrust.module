@@ -88,6 +88,33 @@ function penn_onetrust_element_info_alter(array &$info) {
 }
 
 /**
+ * Implements hook_oembed_resource_data_alter().
+ *
+ * Stock Drupal core does not invoke this hook. Some sites patch core's
+ * ResourceFetcher to call it as alter('oembed_resource_data', $data, $url),
+ * and custom themes on those sites may print the provider markup themselves
+ * (for example a click-to-play player) instead of using core's oEmbed
+ * iframe. Rewriting the fetched data covers them too. The signature accepts
+ * exactly what that call passes; a stricter one caused a fatal TypeError.
+ *
+ * Core caches the altered data, so changes to these settings apply to
+ * already-fetched media after a cache rebuild.
+ */
+function penn_onetrust_oembed_resource_data_alter(array &$data, $url = NULL) {
+  if (!is_string($data['html'] ?? NULL) || $data['html'] === '') {
+    return;
+  }
+  $config = \Drupal::config('penn_onetrust.settings');
+  if ($config->get('mode') !== 'auto_fix' || !$config->get('rewrite_oembed')) {
+    return;
+  }
+  $result = \Drupal::service('penn_onetrust.remediator')->rewriteOembedHtml($data['html']);
+  if ($result->hasChanges()) {
+    $data['html'] = $result->getHtml();
+  }
+}
+
+/**
  * Implements hook_preprocess_HOOK() for media_oembed_iframe.
  *
  * Rewrites the provider markup inside core's /media/oembed document, so
