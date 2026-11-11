@@ -72,9 +72,22 @@
   }
 
   // The iframe a placeholder gates, whether it is inside the placeholder or
-  // has been released next to it.
+  // has been released next to it. Not looked up by data-src: when consent is
+  // given, OneTrust unblocks the iframe itself (sets src, removes data-src),
+  // often before this script runs.
   function placeholderIframe(wrapper) {
-    return wrapper.pennOnetrustIframe || wrapper.querySelector('iframe[data-src]');
+    return wrapper.pennOnetrustIframe || wrapper.querySelector('iframe');
+  }
+
+  // The gated URL, remembered on the placeholder the first time it is seen
+  // because OneTrust removes data-src when it unblocks the iframe.
+  function gatedSrc(wrapper, iframe) {
+    var src = iframe.getAttribute('data-src');
+    if (src) {
+      wrapper.setAttribute('data-penn-onetrust-src', src);
+      return src;
+    }
+    return wrapper.getAttribute('data-penn-onetrust-src') || iframe.getAttribute('src') || '';
   }
 
   // On consent, move the iframe out of the placeholder to where the original
@@ -157,15 +170,18 @@
       if (!iframe || !wrapper.parentNode) {
         return;
       }
+      var src = gatedSrc(wrapper, iframe);
       if (consented) {
         releaseIframe(wrapper, iframe);
-        if (iframe.getAttribute('src') !== iframe.getAttribute('data-src')) {
-          iframe.setAttribute('src', iframe.getAttribute('data-src'));
+        if (src && iframe.getAttribute('src') !== src) {
+          iframe.setAttribute('src', src);
         }
       }
       else {
-        if (iframe.getAttribute('src') === iframe.getAttribute('data-src')) {
-          iframe.removeAttribute('src');
+        iframe.removeAttribute('src');
+        // Put data-src back so OneTrust can unblock it again later.
+        if (src && !iframe.hasAttribute('data-src')) {
+          iframe.setAttribute('data-src', src);
         }
         restoreIframe(wrapper, iframe);
       }
