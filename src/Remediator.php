@@ -122,7 +122,10 @@ class Remediator {
 
         $items->value = $result->getHtml();
         $summary['changed'] = TRUE;
-        $summary['changes'] = array_merge($summary['changes'], $result->getChanges());
+        $summary['changes'] = array_merge($summary['changes'], array_map(
+          static fn(array $change): array => $change + ['field_name' => $fieldName, 'langcode' => $langcode],
+          $result->getChanges()
+        ));
         $pendingLogs[] = [
           'entity_type' => $entity->getEntityTypeId(),
           'entity_id' => $entity->id(),
