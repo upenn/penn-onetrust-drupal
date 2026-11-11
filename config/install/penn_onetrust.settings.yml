@@ -13,6 +13,7 @@ suppress_banner_hosts: |-
 optanon_wrapper: true
 create_revisions: true
 rewrite_oembed: true
+gate_oembed: true
 vimeo_dnt_value: '1'
 add_consent_placeholders: false
 consent_placeholder_category: C0004

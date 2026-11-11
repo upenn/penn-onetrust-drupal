@@ -29,6 +29,9 @@ penn_onetrust.settings:
     rewrite_oembed:
       type: boolean
       label: 'Rewrite oEmbed media at render time'
+    gate_oembed:
+      type: boolean
+      label: 'Gate oEmbed media behind OneTrust consent'
     vimeo_dnt_value:
       type: string
       label: 'Vimeo DNT parameter value'

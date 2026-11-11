@@ -152,7 +152,7 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('mode'),
       '#options' => [
         'report_only' => $this->t('Report only — audit content and show what would change; never modify anything'),
-        'auto_fix' => $this->t('Auto-fix — rewrite embeds in content, enable bulk fixes and render-time oEmbed rewriting'),
+        'auto_fix' => $this->t('Auto-fix — rewrite embeds in content, enable bulk fixes, and rewrite and consent-gate oEmbed media at render time'),
       ],
       '#description' => $this->t('Start in report-only mode, review the audit report with your content editors, then switch to auto-fix. All automatic rewrites are reversible from the action log.'),
     ];
@@ -175,18 +175,33 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Rewrite oEmbed media at render time'),
       '#default_value' => (bool) $config->get('rewrite_oembed'),
-      '#description' => $this->t('When auto-fix is on, remote video media (URL fields) render from youtube-nocookie.com / Vimeo with DNT without changing the stored URL. Turn off if your site renders media through a custom pipeline that handles this itself.'),
+      '#description' => $this->t('When auto-fix is on, remote video media (URL fields) play from youtube-nocookie.com / Vimeo with DNT without changing the stored URL. Turn off if your site renders media through a custom pipeline that handles this itself.'),
+    ];
+    $form['remediation']['gate_oembed'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Gate oEmbed media behind OneTrust consent'),
+      '#default_value' => (bool) $config->get('gate_oembed'),
+      '#description' => $this->t('When auto-fix is on, remote video media (YouTube, Vimeo and other oEmbed providers) load only after visitors accept the OneTrust category set under “Blocked-content placeholders” (C0004 by default). Until then they see a placeholder with a button that opens the cookie preferences. Editors still see the media in admin pages and the editor preview. Nothing in stored content changes. Media are not gated when module injection is selected but no domain script ID is set, because nothing could ever grant consent.'),
     ];
     $form['remediation']['placeholders'] = [
       '#type' => 'details',
       '#title' => $this->t('Blocked-content placeholders'),
       '#open' => (bool) $config->get('add_consent_placeholders'),
     ];
+    // The category and text below apply to content placeholders and to gated
+    // oEmbed media alike.
+    $placeholderFieldStates = [
+      'visible' => [
+        [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]],
+        'or',
+        [':input[name="gate_oembed"]' => ['checked' => TRUE]],
+      ],
+    ];
     $form['remediation']['placeholders']['add_consent_placeholders'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Add placeholders for iframe embeds that OneTrust will block'),
       '#default_value' => (bool) $config->get('add_consent_placeholders'),
-      '#description' => $this->t('When auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. UserWay accessibility widgets are skipped and should be exempt from blocking instead.'),
+      '#description' => $this->t('Does two things. <strong>In stored content:</strong> when auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. <strong>On every page:</strong> any iframe that OneTrust blocks after the page loads (its src moved to data-src and given an optanon-category class) gets the same placeholder instead of a blank box. This includes videos that a theme’s click-to-play player adds when the visitor presses play. UserWay accessibility widgets are skipped and should be exempt from blocking instead. Remote video media rendered by Drupal core’s oEmbed formatter are gated separately by “Gate oEmbed media behind OneTrust consent” and show their placeholder whether or not this is checked.'),
     ];
     $form['remediation']['placeholders']['consent_placeholder_category'] = [
       '#type' => 'textfield',
@@ -194,26 +209,26 @@ class SettingsForm extends ConfigFormBase {
       '#default_value' => $config->get('consent_placeholder_category') ?: 'C0004',
       '#description' => $this->t('Usually C0004 for targeting/marketing cookies. Use the category ID configured in your OneTrust template.'),
       '#maxlength' => 5,
-      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+      '#states' => $placeholderFieldStates,
     ];
     $form['remediation']['placeholders']['consent_placeholder_heading'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Placeholder heading'),
       '#default_value' => $config->get('consent_placeholder_heading'),
-      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+      '#states' => $placeholderFieldStates,
     ];
     $form['remediation']['placeholders']['consent_placeholder_message'] = [
       '#type' => 'textarea',
       '#title' => $this->t('Placeholder message'),
       '#default_value' => $config->get('consent_placeholder_message'),
       '#rows' => 2,
-      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+      '#states' => $placeholderFieldStates,
     ];
     $form['remediation']['placeholders']['consent_placeholder_button_label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Preference button label'),
       '#default_value' => $config->get('consent_placeholder_button_label'),
-      '#states' => ['visible' => [':input[name="add_consent_placeholders"]' => ['checked' => TRUE]]],
+      '#states' => $placeholderFieldStates,
     ];
 
     $form['logging'] = [
@@ -284,6 +299,7 @@ class SettingsForm extends ConfigFormBase {
       ->set('vimeo_dnt_value', (string) $form_state->getValue('vimeo_dnt_value'))
       ->set('create_revisions', (bool) $form_state->getValue('create_revisions'))
       ->set('rewrite_oembed', (bool) $form_state->getValue('rewrite_oembed'))
+      ->set('gate_oembed', (bool) $form_state->getValue('gate_oembed'))
       ->set('add_consent_placeholders', (bool) $form_state->getValue('add_consent_placeholders'))
       ->set('consent_placeholder_category', (string) $form_state->getValue('consent_placeholder_category'))
       ->set('consent_placeholder_heading', (string) $form_state->getValue('consent_placeholder_heading'))

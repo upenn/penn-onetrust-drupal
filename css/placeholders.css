@@ -43,3 +43,9 @@
 .penn-onetrust-placeholder.is-consented {
   border: 0;
 }
+
+/* Once consented, the iframe is moved out and the empty placeholder hidden;
+   themes that set display on divs must not bring it back. */
+.penn-onetrust-placeholder[hidden] {
+  display: none !important;
+}

@@ -75,6 +75,22 @@ class Remediator {
   }
 
   /**
+   * Rewrites provider markup served inside core's oEmbed iframe document.
+   *
+   * Only the YouTube (nocookie) and Vimeo (DNT) URL rewrites apply.
+   * Placeholders are never added: the placeholder script does not run inside
+   * that document, so a placeholder there would never load.
+   */
+  public function rewriteOembedHtml(string $html): RemediationResult {
+    $handlers = [];
+    foreach ($this->detectorManager->getDetectors(['youtube', 'vimeo']) as $id => $detector) {
+      $handlers[$id] = $detector->getHandler();
+    }
+    $options = ['add_consent_placeholders' => FALSE] + $this->handlerOptions();
+    return (new EmbedEngine($handlers))->remediateHtml($html, $options);
+  }
+
+  /**
    * Applies all safe fixes to one entity.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity

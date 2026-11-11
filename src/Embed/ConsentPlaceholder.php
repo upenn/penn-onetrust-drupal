@@ -103,7 +103,13 @@ final class ConsentPlaceholder {
   }
 
   private function category(array $options): string {
-    $category = (string) ($options['consent_placeholder_category'] ?? self::DEFAULT_CATEGORY);
+    return self::normalizeCategory((string) ($options['consent_placeholder_category'] ?? self::DEFAULT_CATEGORY));
+  }
+
+  /**
+   * A valid OneTrust category ID (C0001-style), or the default.
+   */
+  public static function normalizeCategory(string $category): string {
     return preg_match('/^C\d{4}$/', $category) ? $category : self::DEFAULT_CATEGORY;
   }
 
@@ -173,6 +179,23 @@ final class ConsentPlaceholder {
   }
 
   private function buildWrapper(string $iframe, string $category, array $options): string {
+    return $this->wrapperOpen($category, $options) . $iframe . $this->wrapperClose();
+  }
+
+  /**
+   * Opening placeholder markup: the wrapper element and visitor message.
+   *
+   * Used with wrapperClose() around a gated iframe by callers that build the
+   * iframe themselves (e.g. render-time oEmbed gating).
+   *
+   * @param string $category
+   *   The OneTrust category ID; invalid values fall back to the default.
+   * @param array $options
+   *   Placeholder text options (consent_placeholder_heading, _message,
+   *   _button_label).
+   */
+  public function wrapperOpen(string $category, array $options = []): string {
+    $category = self::normalizeCategory($category);
     $heading = htmlspecialchars((string) ($options['consent_placeholder_heading'] ?? self::DEFAULT_HEADING), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $message = htmlspecialchars((string) ($options['consent_placeholder_message'] ?? self::DEFAULT_MESSAGE), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $button = htmlspecialchars((string) ($options['consent_placeholder_button_label'] ?? self::DEFAULT_BUTTON_LABEL), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -183,9 +206,14 @@ final class ConsentPlaceholder {
       . '<p class="penn-onetrust-placeholder__heading">' . $heading . '</p>'
       . '<p class="penn-onetrust-placeholder__text">' . $message . '</p>'
       . '<button type="button" class="penn-onetrust-placeholder__button" data-penn-onetrust-preferences>' . $button . '</button>'
-      . '</div>'
-      . $iframe
       . '</div>';
+  }
+
+  /**
+   * Closing placeholder markup, matching wrapperOpen().
+   */
+  public function wrapperClose(): string {
+    return '</div>';
   }
 
 }

@@ -67,7 +67,52 @@
   function isBlockedIframe(iframe) {
     return iframe.matches('iframe[data-src][class*="optanon-category-"]') &&
       !iframe.closest('[data-penn-onetrust-placeholder="true"]') &&
+      !iframe.hasAttribute('data-penn-onetrust-released') &&
       !isUtilityIframe(iframe);
+  }
+
+  // The iframe a placeholder gates, whether it is inside the placeholder or
+  // has been released next to it. Not looked up by data-src: when consent is
+  // given, OneTrust unblocks the iframe itself (sets src, removes data-src),
+  // often before this script runs.
+  function placeholderIframe(wrapper) {
+    return wrapper.pennOnetrustIframe || wrapper.querySelector('iframe');
+  }
+
+  // The gated URL, remembered on the placeholder the first time it is seen
+  // because OneTrust removes data-src when it unblocks the iframe.
+  function gatedSrc(wrapper, iframe) {
+    var src = iframe.getAttribute('data-src');
+    if (src) {
+      wrapper.setAttribute('data-penn-onetrust-src', src);
+      return src;
+    }
+    return wrapper.getAttribute('data-penn-onetrust-src') || iframe.getAttribute('src') || '';
+  }
+
+  // On consent, move the iframe out of the placeholder to where the original
+  // markup had it, so theme CSS that sizes embeds (direct-child selectors,
+  // percentage heights in aspect-ratio containers) applies exactly as it
+  // would without the placeholder. Moving an iframe reloads it, so this
+  // happens before src is set.
+  function releaseIframe(wrapper, iframe) {
+    if (iframe.parentNode !== wrapper) {
+      return;
+    }
+    wrapper.pennOnetrustIframe = iframe;
+    iframe.setAttribute('data-penn-onetrust-released', 'true');
+    wrapper.parentNode.insertBefore(iframe, wrapper);
+    wrapper.hidden = true;
+  }
+
+  // On withdrawn consent, put the iframe back inside the placeholder.
+  function restoreIframe(wrapper, iframe) {
+    if (iframe.parentNode === wrapper) {
+      return;
+    }
+    wrapper.appendChild(iframe);
+    iframe.removeAttribute('data-penn-onetrust-released');
+    wrapper.hidden = false;
   }
 
   function buildMessage(config) {
@@ -116,20 +161,29 @@
       // test behaves as fully consented.
       var consented = settings().suppressed || hasConsent(category, eventGroups);
       var message = wrapper.querySelector('.penn-onetrust-placeholder__message');
-      var iframe = wrapper.querySelector('iframe[data-src]');
+      var iframe = placeholderIframe(wrapper);
 
       wrapper.classList.toggle('is-consented', consented);
       if (message) {
         message.hidden = consented;
       }
-      if (!iframe) {
+      if (!iframe || !wrapper.parentNode) {
         return;
       }
-      if (consented && iframe.getAttribute('src') !== iframe.getAttribute('data-src')) {
-        iframe.setAttribute('src', iframe.getAttribute('data-src'));
+      var src = gatedSrc(wrapper, iframe);
+      if (consented) {
+        releaseIframe(wrapper, iframe);
+        if (src && iframe.getAttribute('src') !== src) {
+          iframe.setAttribute('src', src);
+        }
       }
-      if (!consented && iframe.getAttribute('src') === iframe.getAttribute('data-src')) {
+      else {
         iframe.removeAttribute('src');
+        // Put data-src back so OneTrust can unblock it again later.
+        if (src && !iframe.hasAttribute('data-src')) {
+          iframe.setAttribute('data-src', src);
+        }
+        restoreIframe(wrapper, iframe);
       }
     });
   }

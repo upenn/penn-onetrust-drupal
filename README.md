@@ -30,9 +30,9 @@ Every finding carries two labels: a **status** (whether the module can fix it) a
 | **May break a form or transaction** | The embed backs a workflow: reCAPTCHA (blocked reCAPTCHA usually means forms cannot be submitted), Pardot/Salesforce forms, Gravity Forms, Google Forms, Wufoo, Qualtrics, Constant Contact, Eventbrite registration, Stripe embedded checkout |
 | **Needs review — provider unclear** | Frames the URL alone can't explain: about:blank and no-src helper frames, local/relative frames, and external embeds not yet in the catalog |
 
-**Automatic fixes remain only the two safe URL rewrites**: YouTube embeds → `youtube-nocookie.com` and Vimeo embeds → DNT parameter (including *Remote video* media at render time, with the stored URL untouched). Everything else is reported with severity-specific guidance for a human decision — gate behind consent, link out, or keep the embed unblocked.
+**Automatic fixes to stored content remain only the two safe URL rewrites**: YouTube embeds → `youtube-nocookie.com` and Vimeo embeds → DNT parameter. *Remote video* (oEmbed) media get the same rewrites at render time, with the stored URL untouched, and are consent-gated as they render (see [oEmbed media](#oembed-media-youtube-vimeo-remote-video)). Everything else is reported with severity-specific guidance for a human decision — gate behind consent, link out, or keep the embed unblocked.
 
-Optionally, the settings page can also enable **blocked-content placeholders**. When enabled and auto-fix mode is active, applying fixes wraps manual iframe findings from the *Breaks embedded content* and *May break a form or transaction* buckets in a OneTrust-gated placeholder block. The original iframe `src` is moved to `data-src`, the iframe receives the configured `optanon-category-C0004`-style class, and visitors see a local message with a button that opens the OneTrust preference center. This follows OneTrust's custom common HTML pattern while keeping the markup generated, logged, and reversible by the module. UserWay accessibility widgets are deliberately skipped; they should be exempt from blocking instead of gated behind consent.
+Optionally, the settings page can also enable **blocked-content placeholders**. When enabled and auto-fix mode is active, applying fixes wraps manual iframe findings from the *Breaks embedded content* and *May break a form or transaction* buckets in a OneTrust-gated placeholder block. The original iframe `src` is moved to `data-src`, the iframe receives the configured `optanon-category-C0004`-style class, and visitors see a local message with a button that opens the OneTrust preference center. This follows OneTrust's custom common HTML pattern while keeping the markup generated, logged, and reversible by the module. The same setting also works on every page as it runs: any iframe OneTrust blocks after the page loads gets the placeholder instead of a blank box. That includes videos added by a theme's click-to-play player when the visitor presses play. UserWay accessibility widgets are deliberately skipped; they should be exempt from blocking instead of gated behind consent.
 
 **Analytics and pure tagging are deliberately not reported** (Google Tag Manager noscript, DoubleClick/Floodlight, CrazyEgg, Snapchat pixels, SODAR, Trade Desk, and similar). Nothing visibly breaks when they're blocked, and reporting them would bury the findings owners need to act on. Two exceptions worth knowing: **UserWay** (accessibility widget) is flagged with guidance to *exempt* it from blocking rather than consent-gate it — hiding an accessibility tool behind a cookie wall is itself an accessibility barrier — and OneTrust's own scripts are never flagged.
 
@@ -71,6 +71,25 @@ Permissions to assign (People → Permissions):
 2. On the audit report, click **Apply fixes**. You will be asked to confirm; the batch processes all content.
 3. Every content change creates a **new revision** (on revisionable content types) labeled "OneTrust remediation", and an entry in the **action log**.
 4. Open the **Action log** tab to see what changed, when, and who ran it. Any single change can be **rolled back** with one click. If a human edited the content after the fix, the rollback politely refuses rather than overwrite their work — you restore from the revision history instead.
+
+## oEmbed media (YouTube, Vimeo, Remote video)
+
+*Remote video* media store only a URL. Drupal core builds the player when the page renders: an `<iframe class="media-oembed-content">` pointing at core's `/media/oembed` page, which in turn loads the provider's player. There is nothing in stored content to rewrite, so **Apply fixes** can't change them, and OneTrust on the page never sees the provider iframe inside core's frame.
+
+In auto-fix mode, the module handles them as they render instead, with two settings under **Embed remediation** (both on by default):
+
+- **Gate oEmbed media behind OneTrust consent.** Core's iframe is rendered with its `src` moved to `data-src` and the `optanon-category-C0004` class (the category set under *Blocked-content placeholders*), inside the same placeholder used for body-field embeds. Nothing loads, from core or the provider, until the visitor accepts that category. Visitors who decline see a button that opens the cookie preferences. This covers media in entity displays, Views, Layout Builder, and `<drupal-media>` embeds in text fields.
+- **Rewrite oEmbed media at render time.** Inside core's frame, YouTube players load from `youtube-nocookie.com` and Vimeo players get the DNT parameter. On sites whose core is patched to call `hook_oembed_resource_data_alter()`, the fetched provider markup is rewritten too, which also covers custom players that print that markup themselves. Core caches fetched data, so run `drush cr` after changing this setting.
+
+**Custom video players.** Some themes replace core's oEmbed output with their own player, for example a thumbnail that adds the YouTube iframe when the visitor presses play. The gate can't act on those, because core's iframe never renders. Instead, OneTrust's auto-blocking blocks the injected iframe. Turn on **Blocked-content placeholders** so visitors see the consent message rather than a blank box.
+
+What to expect:
+
+- **Editors still see the videos** on admin pages and in the CKEditor media preview, which are never gated.
+- **On suppressed (non-production) hosts** gated media load straight away, as with other placeholders.
+- **Gating is skipped when OneTrust can't load**, which happens in module injection mode with no domain script ID set. Otherwise every video would stay hidden.
+- **The audit report** lists gated YouTube and Vimeo media as *Already compliant*. Other oEmbed providers stay in the report for a person to check, because only video and rich embeds are iframes; photo and link embeds are not gated.
+- **Theme styling still applies after consent.** Once a visitor consents, the iframe is moved out of the placeholder back to where core rendered it, so theme CSS that sizes videos (direct-child selectors such as `.field > iframe`, aspect-ratio containers) works as it did without the module. Until consent, the placeholder message sits where the video would be. This applies to body-field placeholders too.
 
 ## Command line (optional, for large sites)
 
@@ -169,9 +188,10 @@ WordPress has the same ordering caveat, with the same honesty: the plugin hooks 
 
 - `src/Embed/` is a **pure-PHP engine** (no Drupal APIs) shared with the WordPress plugin (vendored at `includes/embed/` in [upenn/penn-onetrust-wordpress](https://github.com/upenn/penn-onetrust-wordpress), as `js/` and `css/` are into its `assets/`; keep the copies in sync).
 - New embed types: add a handler in `src/Embed/`, a plugin in `src/Plugin/EmbedDetector/` wrapping it — the scanner, report, batch and Drush pick it up automatically. Other modules can also alter definitions via `hook_penn_onetrust_embed_detector_info_alter()`.
-- Run the unit tests (56 tests / 179 assertions, no Drupal installation needed):
+- Run the unit tests (68 tests / 212 assertions, no Drupal installation needed):
   `phpunit -c phpunit.xml.dist` from the module directory.
-- Coding standards follow the Drupal coding standards (phpcs / drupal/drupal-extension ruleset); `hook_oembed_resource_data_alter()` performs the render-time media rewrite and is gated behind auto-fix mode.
+- Coding standards follow the Drupal coding standards (phpcs / drupal/drupal-extension ruleset).
+- oEmbed media are handled at render time, both behind auto-fix mode: `\Drupal\penn_onetrust\OEmbedGate` is a `#pre_render` callback on `html_tag` elements (added in `penn_onetrust_element_info_alter()`) that gates core's oEmbed iframe, and `penn_onetrust_preprocess_media_oembed_iframe()` rewrites the provider markup inside core's `/media/oembed` document. `penn_onetrust_oembed_resource_data_alter(array &$data, $url = NULL)` rewrites fetched resource data on sites that patch core to invoke that hook; stock core does not, and the signature must stay lenient because the patched call passes only `$data` and `$url`. The `penn_onetrust_admin_route` cache context keeps gated and ungated (editor) renders apart.
 
 ---
 
