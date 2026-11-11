@@ -159,6 +159,7 @@ class Scanner {
     $entityTypeId = $entity->getEntityTypeId();
     $textFields = array_keys($this->getTextFieldMap($entityTypeId));
     $mediaSourceFields = $entityTypeId === 'media' ? array_keys($this->getMediaSourceFields()) : [];
+    $oembedGated = $mediaSourceFields !== [] && OEmbedGate::isEnabled($this->configFactory->get('penn_onetrust.settings'));
 
     $rows = [];
     foreach ($this->translationsOf($entity) as $langcode => $translation) {
@@ -194,17 +195,8 @@ class Scanner {
         }
         foreach ($detectors as $detector) {
           foreach ($detector->detect($value) as $finding) {
-            // Source URLs are rendered through oEmbed; rewriting happens at
-            // render time, never in storage.
             if ($finding->status === Finding::STATUS_MANUAL) {
-              $finding = new Finding(
-                $finding->embedType,
-                $finding->status,
-                $finding->url,
-                'oEmbed media source URL; the rendered embed is rewritten automatically at render time when oEmbed rewriting is enabled.',
-                $finding->suggestion,
-                $finding->severity
-              );
+              $finding = $this->mediaSourceFinding($finding, $oembedGated);
             }
             $rows[] = $this->buildRow($entity, $translation, $langcode, $fieldName, 'media_source', $finding, NULL);
           }
@@ -212,6 +204,40 @@ class Scanner {
       }
     }
     return $rows;
+  }
+
+  /**
+   * Restates a manual finding in an oEmbed media source field.
+   *
+   * Source fields hold only a URL; core builds the player at render time, so
+   * there is nothing in storage to fix. When oEmbed gating is on, the player
+   * is consent-gated as it renders (see \Drupal\penn_onetrust\OEmbedGate).
+   * YouTube and Vimeo always render as an iframe, so they are compliant.
+   * Other providers are gated only when they return a video or rich embed,
+   * not a photo or link, so they stay manual for a person to check.
+   */
+  protected function mediaSourceFinding(Finding $finding, bool $gated): Finding {
+    if ($gated && in_array($finding->embedType, ['youtube', 'vimeo'], TRUE)) {
+      return new Finding(
+        $finding->embedType,
+        Finding::STATUS_COMPLIANT,
+        $finding->url,
+        'oEmbed media: the player is gated behind OneTrust consent at render time.',
+        NULL,
+        $finding->severity
+      );
+    }
+    $detail = $gated
+      ? 'oEmbed media source URL. The player is gated behind OneTrust consent at render time if the provider returns a video or rich embed; check the page to confirm.'
+      : 'oEmbed media source URL. Drupal builds the player at render time, so there is nothing in stored content to fix. Switch to auto-fix mode with "Gate oEmbed media behind OneTrust consent" turned on to gate it.';
+    return new Finding(
+      $finding->embedType,
+      $finding->status,
+      $finding->url,
+      $detail,
+      $finding->suggestion,
+      $finding->severity
+    );
   }
 
   /**

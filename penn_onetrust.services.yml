@@ -23,6 +23,16 @@ services:
     class: Drupal\penn_onetrust\Remediator
     autowire: true
 
+  penn_onetrust.oembed_gate:
+    class: Drupal\penn_onetrust\OEmbedGate
+    arguments: ['@config.factory', '@cache_context.penn_onetrust_admin_route']
+
+  cache_context.penn_onetrust_admin_route:
+    class: Drupal\penn_onetrust\Cache\AdminRouteCacheContext
+    arguments: ['@router.admin_context', '@current_route_match']
+    tags:
+      - { name: cache.context }
+
   penn_onetrust.action_logger:
     class: Drupal\penn_onetrust\ActionLogger
     autowire: true

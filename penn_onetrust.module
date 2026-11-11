@@ -7,7 +7,9 @@
 
 declare(strict_types=1);
 
-use Drupal\media\OEmbed\Provider;
+use Drupal\Core\Cache\Cache;
+use Drupal\media\IFrameMarkup;
+use Drupal\penn_onetrust\OEmbedGate;
 
 /**
  * Implements hook_help().
@@ -73,26 +75,44 @@ function penn_onetrust_page_attachments(array &$attachments) {
 }
 
 /**
- * Implements hook_oembed_resource_data_alter().
+ * Implements hook_element_info_alter().
  *
- * Rewrites the embed markup that core's oEmbed layer fetches (remote video
- * media), so YouTube embeds render from youtube-nocookie.com and Vimeo
- * players carry the DNT parameter, without changing stored media sources.
+ * Runs the oEmbed consent gate on html_tag elements. It must run before
+ * core's own pre-render callback, which turns the element into markup.
  */
-function penn_onetrust_oembed_resource_data_alter(array &$data, $url, array $options, Provider $provider) {
-  if (!is_string($data['html'] ?? NULL) || $data['html'] === '') {
-    return;
+function penn_onetrust_element_info_alter(array &$info) {
+  if (isset($info['html_tag'])) {
+    $info['html_tag']['#pre_render'] = $info['html_tag']['#pre_render'] ?? [];
+    array_unshift($info['html_tag']['#pre_render'], [OEmbedGate::class, 'preRender']);
   }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for media_oembed_iframe.
+ *
+ * Rewrites the provider markup inside core's /media/oembed document, so
+ * YouTube embeds play from youtube-nocookie.com and Vimeo players carry the
+ * DNT parameter, without changing stored media sources. Consent gating of
+ * the outer iframe is separate; see \Drupal\penn_onetrust\OEmbedGate.
+ */
+function penn_onetrust_preprocess_media_oembed_iframe(array &$variables) {
   $config = \Drupal::config('penn_onetrust.settings');
+  // Core's iframe controller bubbles preprocess cacheability to the response.
+  $variables['#cache']['tags'] = Cache::mergeTags($variables['#cache']['tags'] ?? [], $config->getCacheTags());
+
   // Render-time rewriting is a form of remediation: keep it inactive until
   // the site owner has switched out of report-only mode.
   if ($config->get('mode') !== 'auto_fix' || !$config->get('rewrite_oembed')) {
     return;
   }
-
-  $result = \Drupal::service('penn_onetrust.remediator')->remediateHtml($data['html']);
+  $html = (string) ($variables['media'] ?? '');
+  if ($html === '') {
+    return;
+  }
+  $result = \Drupal::service('penn_onetrust.remediator')->rewriteOembedHtml($html);
   if ($result->hasChanges()) {
-    $data['html'] = $result->getHtml();
+    // Same trust model as core: the markup is served in an isolated iframe.
+    $variables['media'] = IFrameMarkup::create($result->getHtml());
   }
 }
 
