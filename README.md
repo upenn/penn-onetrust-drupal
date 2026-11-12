@@ -83,6 +83,10 @@ In auto-fix mode, the module handles them as they render instead, with two setti
 
 **Custom video players.** Some themes replace core's oEmbed output with their own player, for example a thumbnail that adds the YouTube iframe when the visitor presses play. The gate can't act on those, because core's iframe never renders. Instead, OneTrust's auto-blocking blocks the injected iframe. Turn on **Blocked-content placeholders** so visitors see the consent message rather than a blank box.
 
+**Keep the regular YouTube URL in Remote video media.** Don't change it to `youtube-nocookie.com`. That domain isn't in core's list of oEmbed providers, so the Remote video field rejects it as not matching a known provider. This is a long-standing core limitation, discussed in [drupal.org issue #3043821](https://www.drupal.org/project/drupal/issues/3043821). You don't need the nocookie URL, and you don't need to convert the media to hand-written iframes:
+- The consent gate stops the player loading until the visitor accepts.
+- The render-time rewrite above plays the video from `youtube-nocookie.com` while the stored `youtube.com` or `youtu.be` URL stays as it is.
+
 What to expect:
 
 - **Editors still see the videos** on admin pages and in the CKEditor media preview, which are never gated.
