@@ -153,7 +153,9 @@ This applies to module injection only. In manual injection mode the snippet live
 
 ## The script-ordering requirement (please read this one)
 
-OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** in the page `<head>`. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
+The OneTrust SDK (`otSDKStub.js`) should be the **first script** in the page `<head>`, so the banner and consent state load before anything else runs. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
+
+The module does **not** inject `OtAutoBlock.js`. Penn does not use OneTrust's script auto-blocking, so only the SDK stub (and the optional `OptanonWrapper` function) is added.
 
 **What this module guarantees:** on a standard Drupal theme, the OneTrust tags are attached with the lowest weight the system offers, so they render before every script attached through Drupal's pipeline — core, contributed modules, Google Tag Manager, metatag, everything.
 
@@ -161,7 +163,7 @@ OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** 
 
 So the module ships with three safeguards:
 
-1. **Runtime verification** (on by default): it inspects the final HTML of real pages. If anything renders before `OtAutoBlock.js`, you get a warning in the site log **and a red error on the audit report** with fix instructions.
+1. **Runtime verification** (on by default): it inspects the final HTML of real pages. If anything renders before `otSDKStub.js`, you get a warning in the site log **and a red error on the audit report** with fix instructions.
 2. **Manual injection mode** (settings page): for heavily customized themes, switch to manual mode and paste the provided snippet — with your ID already filled in — at the very top of your theme's `html.html.twig`. That gives a hard guarantee. Copy the template into your theme first; never edit a base theme directly.
 3. **Documentation** — this section, so the limitation is never a surprise.
 

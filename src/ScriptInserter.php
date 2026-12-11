@@ -12,17 +12,21 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 /**
  * Constructs the OneTrust consent scripts and the manual snippet.
  *
- * OneTrust requires OtAutoBlock.js to be the first script in <head>. This
- * class builds the tags; the .module file attaches them with the lowest
- * weight available in the html_head pipeline. See README for the ordering
+ * The OneTrust SDK stub (otSDKStub.js) should be the first script in <head>
+ * so the banner and consent state load before other scripts. This class
+ * builds the tags; the .module file attaches them with the lowest weight
+ * available in the html_head pipeline. See README for the ordering
  * guarantees and their limits.
+ *
+ * OtAutoBlock.js is intentionally not injected: Penn does not use OneTrust's
+ * script auto-blocking.
  */
 class ScriptInserter {
 
   /**
    * Weight lower than any core or contrib html_head tag uses in practice.
    */
-  public const AUTOBLOCK_WEIGHT = -1000000;
+  public const HEAD_WEIGHT = -1000000;
 
   /**
    * CDN base for OneTrust scripts.
@@ -40,8 +44,8 @@ class ScriptInserter {
   /**
    * Suffix that makes OneTrust serve its test script instead of production.
    *
-   * The same ID (with the suffix) is used in both the OtAutoBlock.js path and
-   * data-domain-script, so appending it to the configured ID is all it takes.
+   * The ID (with the suffix) goes in data-domain-script, so appending it to
+   * the configured ID is all it takes.
    */
   public const TEST_SUFFIX = '-test';
 
@@ -89,16 +93,6 @@ class ScriptInserter {
     $guid = $this->getDomainScript();
     $config = $this->configFactory->get('penn_onetrust.settings');
 
-    $autoblock = [
-      '#tag' => 'script',
-      '#attributes' => [
-        'type' => 'text/javascript',
-        'src' => self::CDN . '/consent/' . $guid . '/OtAutoBlock.js',
-      ],
-      '#weight' => self::AUTOBLOCK_WEIGHT,
-      '#prefix' => "\n<!-- OneTrust Cookies Consent Notice start for this site -->\n",
-    ];
-
     $stub = [
       '#tag' => 'script',
       '#attributes' => [
@@ -107,17 +101,18 @@ class ScriptInserter {
         'data-domain-script' => $guid,
         'charset' => 'UTF-8',
       ],
-      '#weight' => self::AUTOBLOCK_WEIGHT + 1,
+      '#weight' => self::HEAD_WEIGHT,
+      '#prefix' => "\n<!-- OneTrust Cookies Consent Notice start for this site -->\n",
     ];
 
-    $items = [[$autoblock, 'penn_onetrust_autoblock'], [$stub, 'penn_onetrust_sdk_stub']];
+    $items = [[$stub, 'penn_onetrust_sdk_stub']];
 
     if ($config->get('optanon_wrapper')) {
       $wrapper = [
         '#tag' => 'script',
         '#attributes' => ['type' => 'text/javascript'],
         '#value' => 'function OptanonWrapper() { }',
-        '#weight' => self::AUTOBLOCK_WEIGHT + 2,
+        '#weight' => self::HEAD_WEIGHT + 1,
         '#suffix' => "\n<!-- OneTrust Cookies Consent Notice end for this site -->\n",
       ];
       $items[] = [$wrapper, 'penn_onetrust_optanon_wrapper'];
@@ -135,7 +130,6 @@ class ScriptInserter {
   public function getManualSnippet(): string {
     $guid = $this->getDomainScript() !== '' ? $this->getDomainScript() : 'YOUR-DOMAIN-SCRIPT-ID';
     $snippet = '<!-- OneTrust Cookies Consent Notice start for this site -->' . "\n"
-      . '<script type="text/javascript" src="' . self::CDN . '/consent/' . $guid . '/OtAutoBlock.js"></script>' . "\n"
       . '<script src="' . self::CDN . '/scripttemplates/otSDKStub.js" type="text/javascript" charset="UTF-8" data-domain-script="' . $guid . '"></script>' . "\n"
       . '<script type="text/javascript">function OptanonWrapper() { }</script>' . "\n"
       . '<!-- OneTrust Cookies Consent Notice end for this site -->';

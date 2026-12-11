@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Verifies OtAutoBlock.js is the first script in the rendered <head>.
+ * Verifies the OneTrust SDK stub (otSDKStub.js) is the first script in the rendered <head>.
  */
 
 namespace Drupal\penn_onetrust;
@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Checks final page HTML and warns when the auto-blocking script is not first.
+ * Checks final page HTML and warns when the OneTrust SDK stub is not first.
  *
  * This closes the gap that #weight cannot close: themes that hard-code script
  * tags before the html_head placeholders. The result is also surfaced on the
@@ -110,13 +110,13 @@ class HeadOrderVerifier implements EventSubscriberInterface {
    * Analyzes head script order.
    *
    * @return array
-   *   Keys: ok (bool), autoblock_present (bool), first_script (string|false),
+   *   Keys: ok (bool), sdk_present (bool), first_script (string|false),
    *   problem (string, when not ok).
    */
   public function inspectHtml(string $html): array {
     $headStart = stripos($html, '<head');
     $headEnd = stripos($html, '</head>');
-    $status = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => FALSE, 'problem' => '', 'skipped' => FALSE];
+    $status = ['ok' => FALSE, 'sdk_present' => FALSE, 'first_script' => FALSE, 'problem' => '', 'skipped' => FALSE];
 
     if ($headStart === FALSE || $headEnd === FALSE) {
       $status['skipped'] = TRUE;
@@ -131,10 +131,10 @@ class HeadOrderVerifier implements EventSubscriberInterface {
       return $status;
     }
 
-    $status['autoblock_present'] = str_contains($head, 'OtAutoBlock.js');
+    $status['sdk_present'] = str_contains($head, 'otSDKStub.js');
 
     if (!preg_match('/<script\b[^>]*>/i', $head, $m, PREG_OFFSET_CAPTURE)) {
-      $status['ok'] = $status['autoblock_present'];
+      $status['ok'] = $status['sdk_present'];
       if (!$status['ok']) {
         $status['problem'] = 'No scripts found in <head>; the OneTrust scripts appear to be missing.';
       }
@@ -143,12 +143,12 @@ class HeadOrderVerifier implements EventSubscriberInterface {
 
     $firstTag = $m[0][0];
     $status['first_script'] = $firstTag;
-    $ok = stripos($firstTag, 'OtAutoBlock.js') !== FALSE;
+    $ok = stripos($firstTag, 'otSDKStub.js') !== FALSE;
     $status['ok'] = $ok;
     if (!$ok) {
-      $status['problem'] = $status['autoblock_present']
-        ? 'Another script is rendered before OtAutoBlock.js. OneTrust auto-blocking cannot guarantee it fires first.'
-        : 'OtAutoBlock.js is not present in <head>. Check that the domain script ID is configured.';
+      $status['problem'] = $status['sdk_present']
+        ? 'Another script is rendered before otSDKStub.js. Scripts that load before OneTrust can run before the visitor has given consent.'
+        : 'otSDKStub.js is not present in <head>. Check that the domain script ID is configured.';
     }
     return $status;
   }

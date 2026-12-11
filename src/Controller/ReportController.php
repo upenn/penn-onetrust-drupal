@@ -238,7 +238,7 @@ class ReportController extends ControllerBase {
     if (!empty($head) && empty($head['ok'])) {
       $notices['head'] = [
         'tone' => 'error',
-        'message' => $this->t('OneTrust auto-blocking is not the first script in the page head. OneTrust cannot guarantee cookies are blocked before other scripts run. Fix: switch to manual injection in <a href=":url">settings</a> and place the snippet before all scripts in html.html.twig, or remove hard-coded theme scripts.', [
+        'message' => $this->t('The OneTrust SDK (otSDKStub.js) is not the first script in the page head. Scripts that load before it can run before the visitor has given consent. Fix: switch to manual injection in <a href=":url">settings</a> and place the snippet before all scripts in html.html.twig, or remove hard-coded theme scripts.', [
           ':url' => Url::fromRoute('penn_onetrust.settings')->toString(),
         ]),
       ];
