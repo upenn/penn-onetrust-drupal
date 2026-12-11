@@ -42,7 +42,14 @@ The provider catalog lives in `src/Embed/ProviderCatalog.php` as plain data; sit
 
 ## Installation (Drupal 10 or 11)
 
-1. Copy the `penn_onetrust` folder into your site's `modules/` directory (e.g. `modules/custom/penn_onetrust`), or install via Composer: `composer require penn/penn_onetrust`.
+1. Install the module with Composer (recommended) or by copying it in:
+   - **Composer:** the module isn't on drupal.org or Packagist, so add this repository first, then require a tagged release:
+     ```bash
+     composer config repositories.penn_onetrust vcs https://github.com/upenn/penn-onetrust-drupal.git
+     composer require penn/penn_onetrust:^1.2
+     ```
+     Composer needs read access to the repository (a GitHub token, or SSH with `git@github.com:upenn/penn-onetrust-drupal.git` as the URL). Later releases install with `composer update penn/penn_onetrust`. See [Versioning and releases](#versioning-and-releases).
+   - **Copy:** put the `penn_onetrust` folder in your site's `modules/` directory (e.g. `modules/custom/penn_onetrust`). You'll need to replace the folder by hand to update.
 2. Enable **Penn OneTrust Implementation & Remediation** on the Extend page (`/admin/modules`).
 3. Go to **Configuration → System → Penn OneTrust** (`/admin/config/system/penn-onetrust`).
 4. Check the **OneTrust domain script ID**. It is pre-filled with the university-wide ID, `019efefd-a67f-723b-a8f3-c265c8af6b83`, which every site on the upenn.edu domain shares. You don't need a separate ID for your site: change it only if OneTrust has issued your site its own. To try the banner before launch, see [Testing with the OneTrust test script](#testing-with-the-onetrust-test-script).
@@ -153,7 +160,9 @@ This applies to module injection only. In manual injection mode the snippet live
 
 ## The script-ordering requirement (please read this one)
 
-OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** in the page `<head>`. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
+The OneTrust SDK (`otSDKStub.js`) should be the **first script** in the page `<head>`, so the banner and consent state load before anything else runs. Non-script tags before it (like `<meta charset>` or `<title>`) are fine.
+
+The module does **not** inject `OtAutoBlock.js`. Penn does not use OneTrust's script auto-blocking, so only the SDK stub (and the optional `OptanonWrapper` function) is added.
 
 **What this module guarantees:** on a standard Drupal theme, the OneTrust tags are attached with the lowest weight the system offers, so they render before every script attached through Drupal's pipeline — core, contributed modules, Google Tag Manager, metatag, everything.
 
@@ -161,9 +170,23 @@ OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** 
 
 So the module ships with three safeguards:
 
-1. **Runtime verification** (on by default): it inspects the final HTML of real pages. If anything renders before `OtAutoBlock.js`, you get a warning in the site log **and a red error on the audit report** with fix instructions.
+1. **Runtime verification** (on by default): it inspects the final HTML of real pages. If anything renders before `otSDKStub.js`, you get a warning in the site log **and a red error on the audit report** with fix instructions.
 2. **Manual injection mode** (settings page): for heavily customized themes, switch to manual mode and paste the provided snippet — with your ID already filled in — at the very top of your theme's `html.html.twig`. That gives a hard guarantee. Copy the template into your theme first; never edit a base theme directly.
 3. **Documentation** — this section, so the limitation is never a surprise.
+
+---
+
+## Versioning and releases
+
+Releases are git tags on this repository (for example `1.2.1`). Composer reads the version from the tag, so `composer.json` has no `version` field. The Drupal module and the [WordPress plugin](https://github.com/upenn/penn-onetrust-wordpress) share version numbers: a change that ships on both platforms goes out under the same number. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+To release:
+
+1. Merge the changes to `main`, with the new version in `penn_onetrust.info.yml` and a `CHANGELOG.md` entry.
+2. Tag the merge commit and push the tag: `git tag 1.2.1 && git push origin 1.2.1`.
+3. Optionally create a GitHub release from the tag: `gh release create 1.2.1 --notes-from-tag` (or paste the changelog entry).
+
+Sites that required `^1.2` pick up new 1.x releases with `composer update penn/penn_onetrust`. Sites still on `dev-main` should switch to a version constraint: `composer require penn/penn_onetrust:^1.2`.
 
 ---
 

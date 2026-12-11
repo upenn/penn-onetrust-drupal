@@ -98,7 +98,7 @@ class SettingsForm extends ConfigFormBase {
         'module' => $this->t('Inject with this module (recommended)'),
         'manual' => $this->t('Manual: I will paste the snippet into my theme'),
       ],
-      '#description' => $this->t('<strong>Ordering guarantee and its limits:</strong> OneTrust requires OtAutoBlock.js to be the <em>first script</em> in the page head. In module mode, the tags are attached with the lowest weight Drupal offers, which places them before every script attached through Drupal’s pipeline on standard themes. It cannot beat scripts hard-coded in a custom html.html.twig or page template. Enable verification below (on by default) and the module will warn you in the logs and on the audit report if anything renders before OtAutoBlock. For a hard guarantee on a heavily customized theme, use manual mode and paste the snippet before all other tags in html.html.twig.'),
+      '#description' => $this->t('<strong>Ordering guarantee and its limits:</strong> The OneTrust SDK (otSDKStub.js) should be the <em>first script</em> in the page head. In module mode, the tags are attached with the lowest weight Drupal offers, which places them before every script attached through Drupal’s pipeline on standard themes. It cannot beat scripts hard-coded in a custom html.html.twig or page template. Enable verification below (on by default) and the module will warn you in the logs and on the audit report if anything renders before the OneTrust SDK. For a hard guarantee on a heavily customized theme, use manual mode and paste the snippet before all other tags in html.html.twig.'),
     ];
     $form['scripts']['manual_snippet'] = [
       '#type' => 'details',
@@ -137,7 +137,7 @@ class SettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Verify script order on rendered pages'),
       '#default_value' => $config->get('verify_head_order'),
-      '#description' => $this->t('Checks the final HTML of pages and warns (site log + audit report) if any script renders before OtAutoBlock.js.'),
+      '#description' => $this->t('Checks the final HTML of pages and warns (site log + audit report) if any script renders before otSDKStub.js.'),
     ];
 
     $form['remediation'] = [
