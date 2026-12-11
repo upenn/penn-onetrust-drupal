@@ -48,7 +48,7 @@ The provider catalog lives in `src/Embed/ProviderCatalog.php` as plain data; sit
      composer config repositories.penn_onetrust vcs https://github.com/upenn/penn-onetrust-drupal.git
      composer require penn/penn_onetrust:^1.2
      ```
-     Composer needs read access to the repository (a GitHub token, or SSH with `git@github.com:upenn/penn-onetrust-drupal.git` as the URL). Later releases install with `composer update penn/penn_onetrust`. See [Versioning and releases](#versioning-and-releases).
+     The repository is public, so no GitHub token or SSH key is needed. Later releases install with `composer update penn/penn_onetrust`. See [Versioning and releases](#versioning-and-releases).
    - **Copy:** put the `penn_onetrust` folder in your site's `modules/` directory (e.g. `modules/custom/penn_onetrust`). You'll need to replace the folder by hand to update.
 2. Enable **Penn OneTrust Implementation & Remediation** on the Extend page (`/admin/modules`).
 3. Go to **Configuration → System → Penn OneTrust** (`/admin/config/system/penn-onetrust`).
